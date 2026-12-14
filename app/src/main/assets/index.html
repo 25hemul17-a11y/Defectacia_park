@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Дефектация парка</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.35 "Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+#ribbon{background:var(--panel);color:var(--panel-fg);padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:10}
+#ribbon .brand{font-weight:700;margin-right:8px}
+#ribbon button{background:var(--panel-btn-bg);color:var(--panel-btn-fg);border:0;padding:6px 10px;border-radius:3px;font-weight:600;font-size:12px;cursor:pointer}
+#ribbon select{background:var(--panel-btn-bg);color:var(--panel-btn-fg);border:0;padding:6px 8px;border-radius:3px;font-weight:600;font-size:12px;cursor:pointer}
+#namebox{background:var(--nb-bg);border-bottom:1px solid var(--nb-border);padding:5px 10px;font-size:12px;color:var(--nb-text);display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:9}
+#namebox b{color:var(--nb-accent)}
+#main{padding:8px 8px 60px;max-width:100%;overflow-x:auto}
+table.sheet{border-collapse:collapse;background:var(--sheet-bg);min-width:900px}
+table.sheet th.cw{background:var(--cw-bg);border:1px solid var(--cw-border);font-weight:400;color:var(--cw-text);padding:2px 6px;font-size:11px;min-width:26px}
+table.sheet th.hd{background:var(--th-bg);color:var(--th-fg);border:1px solid var(--th-border);font-weight:600;padding:5px 6px;font-size:12px;text-align:left;white-space:nowrap}
+table.sheet td.rn{background:var(--rn-bg);border:1px solid var(--rn-border);text-align:center;color:var(--rn-text);font-size:11px;width:30px;padding:2px 4px}
+table.sheet td.cell{border:1px solid var(--cell-border);padding:1px 3px;vertical-align:middle}
+table.sheet td.cell input,table.sheet td.cell select{width:100%;border:0;background:transparent;font:inherit;outline:none;padding:3px 2px;min-width:60px;color:inherit}
+table.sheet td.nm input{min-width:200px}
+tr.comp td{background:var(--comp-bg)}
+tr.comp td.nm{font-style:normal;padding-left:2px}
+.sel-cr{background:var(--pal-r)!important}
+.sel-co{background:var(--pal-o)!important}
+.sel-czh{background:var(--pal-zh)!important}
+.sel-cg{background:var(--pal-g)!important}
+.sel-cc{background:var(--pal-c)!important}
+.sel-cb{background:var(--pal-b)!important}
+.sel-cf{background:var(--pal-f)!important}
+select{color-scheme:light}
+body[data-theme=dark] select,body[data-theme=github] select{color-scheme:dark}
+select option{background:var(--card-bg);color:var(--text)}
+input.pdis{background:var(--pdis-bg)!important;color:var(--pdis-text)}
+input.pact{background:var(--pact-bg)}
+.mini{border:1px solid var(--mini-border);background:var(--mini-bg);border-radius:3px;padding:1px 6px;font-size:11px;cursor:pointer;color:var(--mini-text);font-weight:600}
+.del{color:var(--del-fg);border-color:var(--del-border)}
+.chk{transform:scale(1.3);cursor:pointer}
+.mtab{background:var(--card-bg);border-bottom:1px solid var(--tab-border);font-weight:600;padding:3px 10px;color:var(--tab-text)}
+.tabs{display:flex;overflow-x:auto;background:var(--tabstrip-bg);border-top:1px solid var(--tabstrip-border);position:fixed;bottom:0;left:0;right:0;z-index:10}
+.tab{padding:9px 12px;white-space:nowrap;border-right:1px solid var(--tab-border);cursor:pointer;font-size:12px;color:var(--tab-text)}
+.tab.active{background:var(--tab-active-bg);font-weight:700;box-shadow:inset 0 2px 0 var(--tab-active-accent)}
+.tab .badge{background:var(--badge-bg);color:#fff;border-radius:8px;padding:0 5px;font-size:10px;margin-left:4px}
+.card{background:var(--card-bg);border:1px solid var(--card-border);padding:12px;min-width:520px}
+.card h2{margin:2px 0 10px;color:var(--card-title);font-size:16px}
+.card table{border-collapse:collapse}
+.card table td,.card table th{border:1px solid var(--card-border);padding:4px 10px;font-size:13px}
+.card table th{background:var(--th2-bg);text-align:left}
+.card a{color:var(--link);text-decoration:underline;cursor:pointer}
+.hint{color:var(--hint-text);font-size:12px;padding:6px 0}
+.modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal[hidden]{display:none!important}
+.mcard{background:var(--mcard-bg);color:var(--text);padding:16px;border-radius:6px;min-width:280px;max-width:92vw}
+.mcard h3{margin:0 0 10px;color:var(--mcard-title)}
+.mcard label{display:block;margin:8px 0 2px;font-weight:600;font-size:12px}
+.mcard input,.mcard select{width:100%;padding:7px;border:1px solid var(--minput-border);border-radius:3px;font:inherit;background:var(--mcard-input-bg);color:var(--text)}
+.mbtn{display:inline-block;background:var(--mbtn-bg);color:var(--mbtn-fg);border:0;padding:8px 14px;border-radius:3px;font-weight:600;margin:12px 6px 0 0;cursor:pointer}
+.mbtn2{background:var(--mbtn2-bg);color:var(--mbtn2-text)}
+.setrow{display:flex;gap:6px;align-items:center;margin:4px 0}.setrow input[type=text]{flex:1;min-width:0}.setrow select{flex:0 0 128px;width:128px}.setrow label.sp{display:flex;gap:4px;align-items:center;font-weight:400;font-size:11px;margin:0;white-space:nowrap}
+
+:root{--bg:#e9e9e9;--text:#333;--panel:#217346;--panel-fg:#fff;--panel-btn-bg:#fff;--panel-btn-fg:#217346;--nb-bg:#fff;--nb-border:#c8c8c8;--nb-text:#444;--nb-accent:#217346;--sheet-bg:#fff;--cw-bg:#f3f3f3;--cw-border:#d4d4d4;--cw-text:#555;--th-bg:#217346;--th-fg:#fff;--th-border:#1b5e3a;--rn-bg:#f3f3f3;--rn-border:#d4d4d4;--rn-text:#777;--cell-border:#d4d4d4;--comp-bg:#f7f7f7;--pal-r:#ffc7ce;--pal-o:#ffe0c2;--pal-zh:#ffeb9c;--pal-g:#c6efce;--pal-c:#c7effa;--pal-b:#c5cdf5;--pal-f:#e4ccf5;--pdis-bg:#eee;--pdis-text:#999;--pact-bg:#eaf6dd;--mini-border:#b9b9b9;--mini-bg:#fff;--mini-text:#217346;--tab-border:#d0d0d0;--tabstrip-bg:#f3f3f3;--tabstrip-border:#c0c0c0;--tab-text:#555;--tab-active-bg:#fff;--tab-active-accent:#217346;--badge-bg:#a33;--card-bg:#fff;--card-border:#d4d4d4;--card-title:#217346;--th2-bg:#f3f3f3;--link:#0563c1;--hint-text:#777;--overlay:rgba(0,0,0,.4);--mcard-bg:#fff;--mcard-title:#217346;--minput-border:#bbb;--mcard-input-bg:#fff;--mbtn-bg:#217346;--mbtn-fg:#fff;--mbtn2-bg:#eee;--mbtn2-text:#333;--del-fg:#a00;--del-border:#d99}
+.mcard.settings{min-width:360px;max-height:86vh;overflow-y:auto}
+.mcard textarea{width:100%;padding:7px;border:1px solid var(--minput-border);border-radius:3px;font:inherit;background:var(--mcard-input-bg);color:var(--text);margin:4px 0}
+body[data-theme=dark]{--bg:#1f1f1f;--text:#e0e0e0;--panel:#1e4629;--panel-fg:#f2f2f2;--panel-btn-bg:#2e6b41;--panel-btn-fg:#fff;--nb-bg:#252526;--nb-border:#3c3c3c;--nb-text:#ccc;--nb-accent:#5bbd7f;--sheet-bg:#2d2d2d;--cw-bg:#3a3a3a;--cw-border:#4a4a4a;--cw-text:#aaa;--th-bg:#2e6b41;--th-fg:#fff;--th-border:#1e4629;--rn-bg:#333;--rn-border:#4a4a4a;--rn-text:#999;--cell-border:#4a4a4a;--comp-bg:#262626;--pal-r:rgba(224,90,100,.35);--pal-o:rgba(235,150,70,.32);--pal-zh:rgba(230,190,70,.35);--pal-g:rgba(90,200,120,.30);--pal-c:rgba(90,180,225,.30);--pal-b:rgba(105,125,230,.30);--pal-f:rgba(170,120,225,.30);--pdis-bg:#3a3a3a;--pdis-text:#777;--pact-bg:#2f4436;--mini-border:#5a5a5a;--mini-bg:#333;--mini-text:#5bbd7f;--tab-border:#3c3c3c;--tabstrip-bg:#252526;--tabstrip-border:#3c3c3c;--tab-text:#ccc;--tab-active-bg:#2d2d2d;--tab-active-accent:#5bbd7f;--badge-bg:#c0504d;--card-bg:#2d2d2d;--card-border:#4a4a4a;--card-title:#5bbd7f;--th2-bg:#3a3a3a;--link:#7fb7ff;--hint-text:#999;--overlay:rgba(0,0,0,.6);--mcard-bg:#2d2d2d;--mcard-title:#5bbd7f;--minput-border:#5a5a5a;--mcard-input-bg:#1f1f1f;--mbtn-bg:#2e6b41;--mbtn-fg:#fff;--mbtn2-bg:#3a3a3a;--mbtn2-text:#ccc;--del-fg:#ff7b72;--del-border:#7a3b38}
+body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#e6edf3;--panel-btn-bg:#21262d;--panel-btn-fg:#c9d1d9;--nb-bg:#161b22;--nb-border:#30363d;--nb-text:#8b949e;--nb-accent:#3fb950;--sheet-bg:#161b22;--cw-bg:#21262d;--cw-border:#30363d;--cw-text:#8b949e;--th-bg:#21262d;--th-fg:#e6edf3;--th-border:#30363d;--rn-bg:#161b22;--rn-border:#30363d;--rn-text:#8b949e;--cell-border:#30363d;--comp-bg:#1c2128;--pal-r:rgba(248,81,73,.25);--pal-o:rgba(252,152,52,.22);--pal-zh:rgba(210,153,34,.25);--pal-g:rgba(63,185,80,.25);--pal-c:rgba(56,160,220,.22);--pal-b:rgba(56,110,235,.22);--pal-f:rgba(163,113,247,.22);--pdis-bg:#21262d;--pdis-text:#6e7681;--pact-bg:rgba(63,185,80,.12);--mini-border:#30363d;--mini-bg:#21262d;--mini-text:#3fb950;--tab-border:#30363d;--tabstrip-bg:#0d1117;--tabstrip-border:#30363d;--tab-text:#8b949e;--tab-active-bg:#161b22;--tab-active-accent:#3fb950;--badge-bg:#f85149;--card-bg:#161b22;--card-border:#30363d;--card-title:#3fb950;--th2-bg:#21262d;--link:#58a6ff;--hint-text:#8b949e;--overlay:rgba(1,4,9,.7);--mcard-bg:#161b22;--mcard-title:#3fb950;--minput-border:#30363d;--mcard-input-bg:#0d1117;--mbtn-bg:#238636;--mbtn-fg:#fff;--mbtn2-bg:#21262d;--mbtn2-text:#c9d1d9;--del-fg:#f85149;--del-border:#67262c}
+.tscroll{overflow:auto;max-height:calc(100vh - 190px);-webkit-overflow-scrolling:touch}
+.tscroll table th{white-space:nowrap}
+
+.sumrow td{font-weight:700;background:rgba(127,127,127,.18)}
+</style></head><body>
+<div id="ribbon"><span class="brand">Дефектация парка</span>
+<button onclick="openAddUnit()">+ Оборудование</button>
+<button onclick="addLine()">+ Линия</button>
+<button onclick="buildXlsx()">Скачать .xlsx</button>
+<button onclick="exportJson()">Экспорт .json</button>
+<button onclick="document.getElementById('impf').click()">Импорт .json</button>
+<button onclick="openSettings()">⚙ Настройки</button>
+</div>
+<div id="namebox"><b id="nb"></b><span id="nbsub"></span></div>
+<div id="main"></div>
+<div id="tabs" class="tabs"></div>
+<div id="modal" class="modal" hidden><div class="mcard">
+<h3>Добавить оборудование</h3>
+<label>Линия</label><select id="mLine"></select>
+<label>Тип оборудования</label><select id="mType"></select>
+<label>Наименование</label><input id="mName" placeholder="Например: Выдув МиССП Э6000А">
+<label>Год выпуска (необязательно)</label><input id="mYear" placeholder="2021">
+<button class="mbtn" onclick="doAddUnit()">Добавить</button>
+<button class="mbtn mbtn2" onclick="closeModal()">Отмена</button>
+</div></div>
+<div id="settings" class="modal" hidden><div class="mcard settings">
+<h3>Настройки</h3>
+<label>Тема</label><select id="setTheme" onchange="applyTheme(this.value)"><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="github">GitHub Dark</option></select>
+<label>Состояния</label><div id="condList"></div><button class="mbtn mbtn2" onclick="addCond()">+ Состояние</button>
+<label>Решения</label><div id="fixList"></div><button class="mbtn mbtn2" onclick="addFix()">+ Решение</button>
+<label>Типы оборудования</label><div id="typeList"></div>
+<div class="setrow"><input type="text" id="tCode" placeholder="Код (2–8 знаков)" style="flex:0 0 140px;min-width:0"><input type="text" id="tFull" placeholder="Полное название" style="flex:1;min-width:0"></div>
+<textarea id="tNodes" rows="4" placeholder="Узлы нового типа — по одному в строке"></textarea>
+<button class="mbtn mbtn2" onclick="addType()">+ Тип оборудования</button>
+<div class="hint">Переименование не меняет уже проставленные значения в дефектовках. Цвет состояния задаёт поведение: любое состояние, кроме «зелёного», активирует «Предписание»; «красное» и «оранжевое» идут в счётчик «Неуд.», «жёлтое» — в счётчик «Наблюдение», «зелёное» — «Удовл.», остальные цвета нейтральные. Решение с галочкой «В „Запчасти“» попадает в список запчастей. Свои типы оборудования добавляются кодом из 2–8 знаков: узлы вводятся по одному в строке, коды единиц генерируются как «Линия-КОД-01».</div>
+<button class="mbtn" onclick="closeSettings()">Готово</button>
+</div></div>
+<input type="file" id="impf"  accept=".json" style="display:none" onchange="importJson(this)">
+<script>
+var TYPES={'ВЫД':['Скиповый подъёмник','Бункер','Ориентатор','Печь','Механизм переноса разогретых преформ','Силовая установка'],
+'ТРБ':['Блок ополаскивания бутылок','Блок розлива','Блок укупорки'],
+'ЭТИК':['Размоточный стол','Ролики','Механизм настройки позиции отрезания этикетки','Механизм отрезания этикетки','Механизм нанесения клея','Механизм нанесения этикетки','Механизм подачи бутылок'],
+'УПАК':['Подводящий конвейер','Узел формирования к-та бутылок','Узел переноса к-та бутылок','Узел упаковывания бутылок','Узел усадки'],
+'РОБ':['Манипулятор','Контроллер','Пульт управления','Захватное устройство','Безопасность']};
+var TYPE_FULL={'ВЫД':'Выдувная машина','ТРБ':'Триблок розлива','ЭТИК':'Этикетировщик','УПАК':'Упаковщик','РОБ':'Робот-манипулятор'};
+var CONDS_DEF=[{n:'Удовл.',col:'g'},{n:'Неуд.',col:'r'},{n:'Наблюдение',col:'zh'}];
+var FIXES_DEF=[{n:'Заменить',sp:true},{n:'Отремонтировать',sp:false},{n:'Наблюдать',sp:false}];
+var UTYPES_KEY='defectParkTypes';
+var uTypes=[];
+function loadTypes(){try{var s=JSON.parse(localStorage.getItem(UTYPES_KEY));if(Array.isArray(s))uTypes=s.filter(function(t){return t&&typeof t.code==='string'&&t.code.trim();}).map(function(t){return {code:String(t.code).trim().toUpperCase(),full:String(t.full||'').trim(),nodes:Array.isArray(t.nodes)?t.nodes.map(String).map(function(n){return n.trim();}).filter(Boolean):[]};});}catch(e){}}
+function saveTypes(){try{localStorage.setItem(UTYPES_KEY,JSON.stringify(uTypes));}catch(e){}}
+function tNodes(t){for(var i=0;i<uTypes.length;i++)if(uTypes[i].code===t)return uTypes[i].nodes;return TYPES[t];}
+function tFull(t){for(var i=0;i<uTypes.length;i++)if(uTypes[i].code===t)return uTypes[i].full||uTypes[i].code;return TYPE_FULL[t]||t;}
+function typeExists(t){if(TYPES[t])return true;return uTypes.some(function(x){return x.code===t;});}
+function typeUsed(t){if(!state)return false;return allUnits().some(function(u){return u.type===t;});}
+function colMig(c){if(c.col)return c.col;return {bad:'r',warn:'zh',good:'g',none:'c'}[c.k]||'c';}
+function loadList(key,def){function m(l){return l.map(function(x){return {n:x.n,col:colMig(x),sp:x.sp};});}try{var s=JSON.parse(localStorage.getItem(key));if(Array.isArray(s)&&s.length&&s.every(function(x){return x&&typeof x.n==='string'&&x.n.trim();}))return m(s);}catch(e){}return m(def);}
+function saveLists(){try{localStorage.setItem('defectParkConds',JSON.stringify(CONDS));localStorage.setItem('defectParkFixes',JSON.stringify(FIXES));}catch(e){}}
+var CONDS=loadList('defectParkConds',CONDS_DEF);
+var FIXES=loadList('defectParkFixes',FIXES_DEF);
+function kindCol(col){return (col==='r'||col==='o')?'bad':(col==='zh')?'warn':(col==='g')?'good':'';}
+function colorOf(v){for(var i=0;i<CONDS.length;i++)if(CONDS[i].n===v)return CONDS[i].col;return '';}
+function kindOf(v){return kindCol(colorOf(v));}
+function isBad(v){return kindOf(v)==='bad';}
+function isWarn(v){return kindOf(v)==='warn';}
+function fixSp(v){for(var i=0;i<FIXES.length;i++)if(FIXES[i].n===v)return !!FIXES[i].sp;return false;}
+function namesByKind(k){return CONDS.filter(function(c){return kindCol(c.col)===k;}).map(function(c){return c.n;});}
+function spFixes(){return FIXES.filter(function(f){return f.sp;}).map(function(f){return f.n;});}
+function cntFormula(q,col,list){if(!list.length)return '0';return list.map(function(n){return 'COUNTIF('+q+'!$'+col+'$6:$'+col+'$600,"'+n+'")';}).join('+');}
+var LS='defectParkV3';
+var state=null,cur='registry';
+
+function mku(code,name,type,year){var u={code:code,name:name,type:type,year:year||'',rows:[]};
+ tNodes(type).forEach(function(n){u.rows.push({n:n,m:'',c:'',d:'',f:'',p:'',multi:false,kids:[]});});return u;}
+function defaultPark(){return {lines:[
+ {id:'Л05',name:'Линия розлива 0,5 л',units:[mku('Л05-ВЫД-01','Выдув МиССП А-4000','ВЫД'),mku('Л05-ТРБ-01','Триблок Xin Mao DGF 24-24-8','ТРБ'),mku('Л05-ЭТИК-01','Этикетировщик ТермоПак МППЭ 10000','ЭТИК'),mku('Л05-УПАК-01','Упаковщик Пакверк УМ-1 ПРОФИ','УПАК')]},
+ {id:'Л1Р',name:'Линия розлива 1 л (роботизированная)',units:[mku('Л1Р-ВЫД-01','Выдув PETtechnology APF-6004','ВЫД'),mku('Л1Р-ТРБ-01','Триблок DGF 40-40-12 (уточнить производителя)','ТРБ'),mku('Л1Р-ЭТИК-01','Этикетировщик ТермоПак МППЭ 6000 (2014 г.в.)','ЭТИК'),mku('Л1Р-УПАК-01','Упаковщик ТермоПак УМТ-1АЛ (2014 г.в.)','УПАК'),mku('Л1Р-РОБ-01','Робот-манипулятор ABB IRC/IRB 460 (уточнить модель)','РОБ')]},
+ {id:'Л1В',name:'Линия розлива 1 л (вкусовая)',units:[mku('Л1В-ВЫД-01','Выдув МиССП Э3000А (2021 г.в.)','ВЫД'),mku('Л1В-ТРБ-01','Триблок Xin Mao 24-24-8 (2021 г.в.)','ТРБ'),mku('Л1В-ЭТИК-01','Этикетировщик МиССП Э6000А','ЭТИК'),mku('Л1В-УПАК-01','Упаковщик Вектор МТУ-600','УПАК')]},
+ {id:'Л1П',name:'Линия розлива 1 л (перестроенная из 2 л)',units:[mku('Л1П-ВЫД-01','Выдув МиССП Э6000А','ВЫД'),mku('Л1П-ТРБ-01','Триблок Xin Mao DGF 40-40-12','ТРБ'),mku('Л1П-ЭТИК-01','Этикетировщик ТермоПак МППЭ 6000 (2021 г.в.)','ЭТИК'),mku('Л1П-УПАК-01','Упаковщик Вектор МТУ-600','УПАК')]}
+]};}
+function renumber(rows,prefix){rows.forEach(function(r,i){r.num=prefix?prefix+'.'+(i+1):(i+1)+'.';renumber(r.kids||[],r.num.replace(/\.$/,''));});}
+function atPath(rows,p){var r=null;for(var i=0;i<p.length;i++){r=rows[p[i]];rows=r.kids||[];}return r;}
+function curUnit(){var p=cur.split(':');if(p[0]!=='unit')return null;
+ for(var i=0;i<state.lines.length;i++){var L=state.lines[i];
+  for(var j=0;j<L.units.length;j++)if(L.units[j].code===p[1])return L.units[j];}return null;}
+function lineOf(code){for(var i=0;i<state.lines.length;i++)for(var j=0;j<state.lines[i].units.length;j++)if(state.lines[i].units[j].code===code)return state.lines[i];return null;}
+function nextCode(line,type){var mx=0;line.units.forEach(function(u){if(u.type===type){var m=/-(\d+)$/.exec(u.code);if(m)mx=Math.max(mx,+m[1]);}});
+ return line.id+'-'+type+'-'+('0'+(mx+1)).slice(-2);}
+function save(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function load(){var s=localStorage.getItem(LS);if(s){try{state=JSON.parse(s);migrate(state);}catch(e){state=defaultPark();}}else state=defaultPark();renumberAll();}
+function migrate(st){st.lines.forEach(function(L){if(!L.id){L.id=(L.units&&L.units[0])?L.units[0].code.split('-')[0]:'Л?';}L.units.forEach(function(u){(function w(rows){rows.forEach(function(r){if(r.p===undefined)r.p='';if(!r.kids)r.kids=[];w(r.kids);});})(u.rows);renumber(u.rows,'');});});}
+function renumberAll(){state.lines.forEach(function(L){L.units.forEach(function(u){renumber(u.rows,'');});});}
+function allUnits(){var out=[];state.lines.forEach(function(L){L.units.forEach(function(u){out.push(u);});});return out;}
+function collectSpares(){var out=[];
+ allUnits().forEach(function(u){(function walk(rows,rootName){rows.forEach(function(r){
+  var root=rootName||r.n;
+  if(fixSp(r.f))out.push({code:u.code,unit:u.name,node:root,comp:(root===r.n?'—':r.num+' '+r.n),mark:r.m||'',pred:r.p||''});
+  if(r.kids&&r.kids.length)walk(r.kids,root);});})(u.rows,'');});
+ return out;}
+function unitStats(u){var s={total:0,bad:0,warn:0,fix:0};
+ (function walk(rows){rows.forEach(function(r){s.total++;
+  if(isBad(r.c))s.bad++;if(isWarn(r.c))s.warn++;if(fixSp(r.f))s.fix++;
+  walk(r.kids||[]);});})(u.rows);return s;}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x22/g,'&quot;');}
+
+function render(){
+ var tabs=[['registry','Реестр'],['svod','Свод'],['spares','Запчасти для заказа'],['help','Инструкция']];
+ allUnits().forEach(function(u){tabs.push(['unit:'+u.code,u.code]);});
+ var spares=collectSpares().length;
+ var h='';
+ tabs.forEach(function(t){h+='<div class="tab'+(cur===t[0]?' active':'')+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+(t[0]==='spares'&&spares?'<span class="badge">'+spares+'</span>':'')+'</div>';});
+ document.getElementById('tabs').innerHTML=h;
+ var m=document.getElementById('main'),nb=document.getElementById('nb'),ns=document.getElementById('nbsub');
+ if(cur==='registry'){nb.textContent='Реестр';ns.textContent='';m.innerHTML=renderRegistry();}
+ else if(cur==='svod'){nb.textContent='Свод';ns.textContent='';m.innerHTML=renderSvod();}
+ else if(cur==='spares'){nb.textContent='Запчасти для заказа';ns.textContent='';m.innerHTML=renderSpares();}
+ else if(cur==='help'){nb.textContent='Инструкция';ns.textContent='';m.innerHTML=renderHelp();}
+ else{var u=curUnit();if(u){nb.textContent=u.code+'!A1';var L=lineOf(u.code);
+  ns.textContent=u.name+(u.year?' ('+u.year+' г.в.)':'')+' — '+L.name;
+  m.innerHTML=renderUnit(u,L);}else{cur='registry';render();}}
+}
+function showTab(t){cur=t;render();window.scrollTo(0,0);}
+function goUnit(code){cur='unit:'+code;render();}
+
+function renderRegistry(){var h='<div class="card"><h2>Реестр оборудования парка</h2><table><tr><th>Код</th><th>Оборудование</th><th>Линия</th><th>Тип</th><th>Год</th></tr>';
+ allUnits().forEach(function(u){var L=lineOf(u.code);
+ h+='<tr><td><a onclick="goUnit(\''+u.code+'\')">'+u.code+'</a></td><td>'+esc(u.name)+'</td><td>'+esc(L.name)+'</td><td>'+esc(tFull(u.type))+'</td><td>'+esc(u.year||'—')+'</td></tr>';});
+ h+='</table><div class="hint">Клик по коду открывает лист дефектации. Новые единицы и линии добавляются кнопками в ленте, коды генерируются автоматически.</div></div>';return h;}
+
+function unitStateCounts(u){var m={total:0};CONDS.forEach(function(c){m[c.n]=0;});
+ (function walk(rows){rows.forEach(function(r){m.total++;if(r.c&&m[r.c]!==undefined)m[r.c]++;walk(r.kids||[]);});})(u.rows);return m;}
+function renderSvod(){var h='<div class="card"><h2>Свод по производству</h2><div class="tscroll"><table><tr><th>Код</th><th>Оборудование</th><th>Позиций</th>';
+ CONDS.forEach(function(c){h+='<th>'+esc(c.n)+'</th>';});
+ h+='</tr>';
+ var T={total:0};CONDS.forEach(function(c){T[c.n]=0;});
+ allUnits().forEach(function(u){var st=unitStateCounts(u);
+  T.total+=st.total;CONDS.forEach(function(c){T[c.n]+=st[c.n];});
+  h+='<tr><td><a onclick="goUnit(\''+u.code+'\')">'+u.code+'</a></td><td>'+esc(u.name)+'</td><td style="text-align:center">'+st.total+'</td>';
+  CONDS.forEach(function(c){var bad=(kindCol(c.col)==='bad')&&st[c.n];
+   h+='<td style="text-align:center'+(bad?';font-weight:700;color:#a00':'')+'">'+st[c.n]+'</td>';});
+  h+='</tr>';});
+ h+='<tr class="sumrow"><td colspan="2">ИТОГО по производству</td><td style="text-align:center">'+T.total+'</td>';
+ CONDS.forEach(function(c){h+='<td style="text-align:center">'+T[c.n]+'</td>';});
+ h+='</tr></table></div>';
+ h+='<div class="hint">Счётчики обновляются автоматически по мере заполнения листов. Столбцы соответствуют списку «Состояния» в настройках.</div></div>';return h;}
+
+function renderSpares(){var sp=collectSpares();var h='<div class="card"><h2>Запчасти для заказа</h2>';
+ if(!sp.length){h+='<div class="hint">Позиций нет. Позиция попадает сюда автоматически, когда выбрано Решение с галочкой «В „Запчасти“» (настраивается в «Настройках» — по умолчанию это «Заменить»).</div></div>';return h;}
+ h+='<table><tr><th>№</th><th>Код оборудования</th><th>Оборудование</th><th>Узел</th><th>Компонент</th><th>Маркировка</th><th>Предписание</th></tr>';
+ sp.forEach(function(s,i){h+='<tr><td style="text-align:center">'+(i+1)+'</td><td><a onclick="goUnit(\''+s.code+'\')">'+s.code+'</a></td><td>'+esc(s.unit)+'</td><td>'+esc(s.node)+'</td><td>'+esc(s.comp)+'</td><td>'+esc(s.mark||'—')+'</td><td>'+esc(s.pred||'—')+'</td></tr>';});
+ h+='</table><div class="hint">Список формируется автоматически: решения, отмеченные в «Настройках» галочкой «В „Запчасти“».</div></div>';return h;}
+
+function renderHelp(){return '<div class="card"><h2>Инструкция</h2><table><tr><td>1</td><td><b>Состояние</b> — выпадающий список с подсветкой; список и цвета настраиваются в окне <b>«⚙ Настройки»</b> (можно добавлять свои состояния). При любом состоянии, кроме «зелёного», <b>активируется графа «Предписание»</b> — впишите в неё, что требуется сделать. При «Удовл.» графа заблокирована.</td></tr><tr><td>2</td><td><b>Решение</b> с галочкой «В „Запчасти“» (по умолчанию «Заменить») — строка автоматически попадает в лист <b>«Запчасти для заказа»</b> с указанием оборудования, узла, компонента и маркировки.</td></tr><tr><td>3</td><td><b>Многокомпонентность:</b> поставьте галочку в столбце «Многокомп.» — появится кнопка «+ компонент», укажите количество. Нумерация: 1 → 1.1 → 1.1.1. Снятие галочки прячет кнопку. Удаление строки — «×».</td></tr><tr><td>4</td><td><b>Расширение парка:</b> «+ Оборудование» добавляет единицу с автокодом (например, Л1В-ВЫД-02) и типовыми узлами; «+ Линия» — новую линию. Свои типы оборудования добавляются в «⚙ Настройках».</td></tr><tr><td>5</td><td><b>Данные хранятся в браузере устройства.</b> Регулярно делайте «Экспорт .json» (это и резервная копия, и перенос на другое устройство — кнопкой «Импорт .json»). Не очищайте данные сайта в настройках браузера.</td></tr><tr><td>6</td><td><b>«Скачать .xlsx»</b> — файл для ПК: Реестр (со ссылками на листы), Свод, дефектовки всех единиц, Запчасти для заказа, Инструкция. Списки и подсветка состояний сохраняются.</td></tr></table></div>';}
+
+function renderUnit(u,L){var h='<div class="tscroll"><table class="sheet"><thead><tr><th class="cw"></th><th class="cw">A</th><th class="cw">B</th><th class="cw">C</th><th class="cw">D</th><th class="cw">E</th><th class="cw">F</th><th class="cw">G</th><th class="cw">H</th><th class="cw">I</th></tr>'+
+ '<tr><th class="rn"></th><th class="hd" style="width:52px">№</th><th class="hd" style="min-width:230px">Наименование узла</th><th class="hd" style="min-width:180px">Маркировка</th><th class="hd" style="min-width:110px">Состояние</th><th class="hd" style="min-width:190px">Описание дефекта</th><th class="hd" style="min-width:130px">Решение</th><th class="hd" style="min-width:180px">Предписание</th><th class="hd" style="min-width:60px">Многокомп.</th><th class="hd"></th></tr></thead><tbody>';
+ var rn=0;
+ function walk(rows,depth,path){rows.forEach(function(r,i){rn++;var p=path.concat(i);
+  var cls=r.kids&&r.kids.length?'comp':'';
+  var cc=colorOf(r.c)?'sel-c'+colorOf(r.c):'';
+  var pactive=kindOf(r.c)!=='good';
+  var pl=p.join('.');
+  h+='<tr class="'+cls+'"><td class="rn">'+rn+'</td>'
+  +'<td class="cell" style="white-space:nowrap;font-weight:'+(depth?'400':'600')+'">'+r.num+'</td>'
+  +'<td class="cell nm" style="padding-left:'+(6+depth*16)+'px"><input data-path="'+pl+'" data-f="n" value="'+esc(r.n)+'" oninput="upd(this)"></td>'
+  +'<td class="cell"><input data-path="'+pl+'" data-f="m" value="'+esc(r.m)+'" placeholder="состав узла / марка детали" oninput="upd(this)"></td>'
+  +'<td class="cell"><select data-path="'+pl+'" data-f="c" class="'+cc+'" onchange="upd(this,true)">'+opt(CONDS,r.c)+'</select></td>'
+  +'<td class="cell"><input data-path="'+pl+'" data-f="d" value="'+esc(r.d)+'" oninput="upd(this)"></td>'
+  +'<td class="cell"><select data-path="'+pl+'" data-f="f" onchange="upd(this,true)">'+opt(FIXES,r.f)+'</select></td>'
+  +'<td class="cell"><input data-path="'+pl+'" data-f="p" class="'+(pactive?'pact':'pdis')+'" value="'+esc(r.p)+'" placeholder="'+(pactive?'что предписано сделать':'активно кроме «Удовл.»')+'" '+(pactive?'':'disabled')+' oninput="upd(this)"></td>'
+  +'<td class="cell" style="text-align:center"><input type="checkbox" class="chk" '+(r.multi?'checked':'')+' data-path="'+pl+'" onchange="updMulti(this)"></td>'
+  +'<td class="cell" style="text-align:center;white-space:nowrap">'+(r.multi?'<button class="mini" data-path="'+pl+'" onclick="addKids(this)">+ компонент</button> ':'')
+  +'<button class="mini del" data-path="'+pl+'" onclick="delRow(this)">×</button></td></tr>';
+  if(r.kids&&r.kids.length)walk(r.kids,depth+1,p);});}
+ walk(u.rows,0,[]);
+ h+='</tbody></table></div><div class="hint">Галочка «Многокомп.» открывает добавление компонентов (нумерация узел → компонент → подкомпонент). «Предписание» активно при любом состоянии, кроме «зелёного».</div>';
+ return h;}
+function opt(list,v){var h='<option value=""></option>';var seen=false;list.forEach(function(x){h+='<option'+(v===x.n?' selected':'')+'>'+esc(x.n)+'</option>';if(v===x.n)seen=true;});if(v&&!seen)h+='<option selected>'+esc(v)+'</option>';return h;}
+function upd(el,rerender){var p=el.dataset.path.split('.').map(Number);var u=curUnit();var r=atPath(u.rows,p);
+ r[el.dataset.f]=el.value;save();
+ if(rerender)render();}
+function updMulti(el){var p=el.dataset.path.split('.').map(Number);var u=curUnit();var r=atPath(u.rows,p);
+ r.multi=el.checked;save();render();}
+function addKids(btn){var p=btn.dataset.path.split('.').map(Number);var u=curUnit();var r=atPath(u.rows,p);
+ var n=parseInt(prompt('Сколько компонентов добавить:','1'),10);if(isNaN(n)||n<1)return;
+ for(var i=0;i<n;i++)r.kids.push({n:'',m:'',c:'',d:'',f:'',p:'',multi:false,kids:[]});
+ renumber(u.rows,'');save();render();}
+function delRow(btn){var p=btn.dataset.path.split('.').map(Number);var u=curUnit();var r=atPath(u.rows,p);
+ if(!confirm('Удалить строку «'+(r.n||r.num)+'»'+((r.kids&&r.kids.length)?' вместе с '+r.kids.length+' компонентами':'')+'?'))return;
+ var parent;var rows=u.rows;
+ for(var i=0;i<p.length-1;i++){r=rows[p[i]];rows=r.kids;}
+ rows.splice(p[p.length-1],1);renumber(u.rows,'');save();render();}
+
+function openAddUnit(){var h='';state.lines.forEach(function(L){h+='<option value="'+L.id+'">'+L.id+' — '+esc(L.name)+'</option>';});
+ document.getElementById('mLine').innerHTML=h;
+ var t='';var allT={};Object.keys(TYPES).forEach(function(k){allT[k]=1;});uTypes.forEach(function(x){allT[x.code]=1;});Object.keys(allT).forEach(function(k){t+='<option value="'+k+'">'+k+' — '+esc(tFull(k))+'</option>';});
+ document.getElementById('mType').innerHTML=t;
+ document.getElementById('mName').value='';document.getElementById('mYear').value='';
+ document.getElementById('modal').hidden=false;}
+function closeModal(){document.getElementById('modal').hidden=true;}
+function doAddUnit(){var lid=document.getElementById('mLine').value,type=document.getElementById('mType').value,
+ name=document.getElementById('mName').value.trim(),year=document.getElementById('mYear').value.trim();
+ if(!name){alert('Введите наименование');return;}
+ var line=state.lines.filter(function(L){return L.id===lid;})[0];
+ if(!line){alert('Не найдена линия — проверьте реестр');return;}
+ var code=nextCode(line,type);line.units.push(mku(code,name,type,year));
+ renumber(line.units[line.units.length-1].rows,'');save();closeModal();goUnit(code);}
+function addLine(){var id=prompt('Короткий код новой линии (например, Л2):');if(!id)return;id=id.trim().toUpperCase();
+ if(!/^Л[0-9А-ЯA-Z]*$/.test(id)){alert('Код должен начинаться с «Л», например Л2');return;}
+ if(state.lines.some(function(L){return L.id===id;})){alert('Такой код линии уже есть');return;}
+ var name=prompt('Название линии:');if(!name)return;
+ state.lines.push({id:id,name:name,units:[]});save();alert('Линия '+id+' добавлена. Теперь добавьте на неё оборудование кнопкой «+ Оборудование».');render();}
+
+function exportJson(){var o=Object.assign({},state,{_lists:{conds:CONDS,fixes:FIXES},_types:uTypes});var blob=new Blob([JSON.stringify(o,null,1)],{type:'application/json'});
+ dl(blob,'Дефектация_парк_копия.json');}
+function importJson(inp){var f=inp.files[0];if(!f)return;var rd=new FileReader();
+ rd.onload=function(){try{var st=JSON.parse(String(rd.result).replace(/^\uFEFF/,'').trim());if(!st.lines)throw 0;
+  if(st._lists){if(Array.isArray(st._lists.conds)&&st._lists.conds.length)CONDS=st._lists.conds.map(function(c){return {n:String(c.n).trim(),col:colMig(c)};});
+   if(Array.isArray(st._lists.fixes)&&st._lists.fixes.length)FIXES=st._lists.fixes.map(function(f){return {n:String(f.n).trim(),sp:!!f.sp};});saveLists();delete st._lists;}
+  if(Array.isArray(st._types)){uTypes=st._types.filter(function(t){return t&&typeof t.code==='string'&&t.code.trim();}).map(function(t){return {code:String(t.code).trim().toUpperCase(),full:String(t.full||'').trim(),nodes:Array.isArray(t.nodes)?t.nodes.map(String):[]};});saveTypes();}
+  delete st._types;
+  normalizeImport(st);migrate(st);state=st;renumberAll();save();render();alert('Парк загружен: '+allUnits().length+' единиц.');}catch(e){alert('Файл не распознан: '+(e&&e.message?e.message:'структура без «lines»')+'.');}};
+ rd.readAsText(f);inp.value='';}
+function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
+
+/* ---------- XLSX ---------- */
+var DATE=(((2026-1980)<<9)|(12<<5)|12);
+function crcTable(){var c,t=[];for(var n=0;n<256;n++){c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;}
+var CT=null;function crc32(u8){if(!CT)CT=crcTable();var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=CT[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function u8(s){return new TextEncoder().encode(s);}
+function zip(files){var parts=[],central=[],off=0;
+ files.forEach(function(f){var d=u8(f.data),crc=crc32(d),nm=u8(f.name);
+ var lh=new Uint8Array(30+nm.length),lv=new DataView(lh.buffer);
+ lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x800,true);lv.setUint16(8,0,true);
+ lv.setUint16(10,0,true);lv.setUint16(12,DATE,true);lv.setUint32(14,crc,true);
+ lv.setUint32(18,d.length,true);lv.setUint32(22,d.length,true);lv.setUint16(26,nm.length,true);lh.set(nm,30);
+ parts.push(lh,d);
+ var ch=new Uint8Array(46+nm.length),cv=new DataView(ch.buffer);
+ cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x800,true);cv.setUint16(10,0,true);
+ cv.setUint16(12,0,true);cv.setUint16(14,DATE,true);cv.setUint32(16,crc,true);cv.setUint32(20,d.length,true);cv.setUint32(24,d.length,true);
+ cv.setUint16(28,nm.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint32(38,0,true);cv.setUint32(42,off,true);
+ ch.set(nm,46);central.push(ch);off+=lh.length+d.length;});
+ var centralLen=0;central.forEach(function(c){centralLen+=c.length;});
+ var end=new Uint8Array(22),ev=new DataView(end.buffer);
+ ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);
+ ev.setUint32(12,centralLen,true);ev.setUint32(16,off,true);
+ return new Blob(parts.concat(central,[end]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
+function xml(s){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+s;}
+function ex(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x22/g,'&quot;');}
+function cell(ref,v,st){if(v===null||v===undefined||v==='')return st?'<c r="'+ref+'" s="'+st+'"/>':'';
+ if(typeof v==='object'&&v.f)return '<c r="'+ref+'" s="'+(v.s||'')+'"><f>'+ex(v.f)+'</f></c>';
+ return '<c r="'+ref+'" s="'+(st||0)+'" t="inlineStr"><is><t xml:space="preserve">'+ex(v)+'</t></is></c>';}
+function row(n,cells,ht){var out=[];cells.forEach(function(c,i){if(c&&typeof c==='object'&&c.f){out.push('<c r="'+colL(i)+n+'" s="'+(c.s||'')+'"><f>'+ex(c.f)+'</f></c>');return;}out.push(c===null||c===undefined?'':c);});return '<row r="'+n+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+out.join('')+'</row>';}
+function colL(i){var s='';i++;while(i>0){i--;s=String.fromCharCode(65+i%26)+s;i=Math.floor(i/26);}return s;}
+
+function buildUnitSheet(u,L){var rows=[],rn=0;
+ var W=[9,42,30,13,42,15,60];
+ function linesFor(t,w){return String(t||'').split('\n').reduce(function(a,seg){return a+Math.max(1,Math.ceil(seg.length/Math.max(4,w*0.92)));},0);}
+ function R7(vals,sts){var cs=[],ln=1;
+  for(var i=0;i<7;i++){cs.push(cell(colL(i)+(rn+1),vals[i]===undefined?'':vals[i],sts[i]));
+   var n=linesFor(vals[i],W[i]);if(n>ln)ln=n;}
+  rn++;var ht=Math.min(300,Math.max(17,Math.round(ln*14.6+3)));rows.push(row(rn,cs,ht));}
+ R7([u.code+' — '+u.name+(u.year?' ('+u.year+' г.в.)':''),'','','','','',''],[2,2,2,2,2,2,2]);
+ R7(['Линия: '+L.name,'','Дата осмотра: ________','','Осматривал: ________','',''],[3,3,3,3,3,3,3]);
+ R7(['Инв. №: ________','','','','','',''],[3,3,3,3,3,3,3]);
+ R7(['','','','','','',''],[3,3,3,3,3,3,3]);
+ R7(['№','Наименование узла','Маркировка','Состояние','Описание дефекта','Решение','Предписание'],[1,1,1,1,1,1,1]);
+ function walk(list,depth){list.forEach(function(r){
+  R7([r.num,r.n,r.m||'',r.c||'',r.d||'',r.f||'',r.p||''],[4,depth?9:3,3,4,3,4,3]);
+  if(r.kids&&r.kids.length)walk(r.kids,depth+1);});}
+ walk(u.rows,0);
+ var dxfIdx={r:0,o:1,zh:2,g:3,c:4,b:5,f:6};var rulesD='',pr=1;
+ CONDS.forEach(function(c){if(dxfIdx[c.col]!==undefined){rulesD+='<cfRule type="expression" dxfId="'+dxfIdx[c.col]+'" priority="'+(pr++)+'"><formula>$D6="'+ex(c.n)+'"</formula></cfRule>';}});
+ var CF='';if(rulesD)CF+='<conditionalFormatting sqref="A6:G600">'+rulesD+'</conditionalFormatting>';
+ var dvD=CONDS.map(function(c){return c.n;}).join(',')||'—';
+ var dvF=FIXES.map(function(f){return f.n;}).join(',')||'—';
+ var DV='<dataValidations count="2"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="D6:D600"><formula1>"'+ex(dvD)+'"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="F6:F600"><formula1>"'+ex(dvF)+'"</formula1></dataValidation></dataValidations>';
+ return '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="42" customWidth="1"/><col min="3" max="3" width="30" customWidth="1"/><col min="4" max="4" width="13" customWidth="1"/><col min="5" max="5" width="42" customWidth="1"/><col min="6" max="6" width="15" customWidth="1"/><col min="7" max="7" width="60" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData><autoFilter ref="A5:G'+rn+'"/>'+CF+DV+'</worksheet>';}
+
+function buildXlsx(){var sheets=[],names=[],relLinks=[],hlinks=[];
+ var units=allUnits();
+ // Реестр
+ names.push('Реестр');{var rows=[],rn=0;
+  function R(cs){rn++;rows.push(row(rn,cs));}
+  R([cell('A1','Реестр оборудования парка',2)]);
+  var rr=rn+1;R([cell('A'+rr,'Код',1),cell('B'+rr,'Оборудование',1),cell('C'+rr,'Линия',1),cell('D'+rr,'Тип',1),cell('E'+rr,'Год',1)]);
+  var hl='';
+  units.forEach(function(u){var L=lineOf(u.code);rn++;
+   hl+='<hyperlink ref="A'+rn+'" location="'+ex("'"+u.code+"'!A1")+'" display="'+ex(u.code)+'"/>';
+   rows.push(row(rn,[cell('A'+rn,u.code,7),cell('B'+rn,u.name+(u.year?' ('+u.year+' г.в.)':''),3),cell('C'+rn,L.name,3),cell('D'+rn,tFull(u.type),3),cell('E'+rn,u.year||'',4)]));});
+  sheets.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="46" customWidth="1"/><col min="3" max="3" width="30" customWidth="1"/><col min="4" max="4" width="20" customWidth="1"/><col min="5" max="5" width="9" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData><hyperlinks>'+hl+'</hyperlinks></worksheet>');}
+ // Свод
+ names.push('Свод');{var rows=[],rn=0;
+  function R(cs){rn++;rows.push(row(rn,cs));}
+  R([cell('A1','Свод по производству',2)]);
+  var rr=rn+1;
+  var hdr=[cell('A'+rr,'Код',1),cell('B'+rr,'Оборудование',1),cell('C'+rr,'Позиций',1)];
+  CONDS.forEach(function(c,i){hdr.push(cell(colL(3+i)+rr,c.n,1));});
+  R(hdr);
+  var hl='',first=0;
+  units.forEach(function(u){var L=lineOf(u.code);var q="'"+u.code+"'";rn++;if(!first)first=rn;
+   hl+='<hyperlink ref="A'+rn+'" location="'+ex(q+'!A1')+'" display="'+ex(u.code)+'"/>';
+   var cs=[cell('A'+rn,u.code,7),cell('B'+rn,u.name,3),{f:'COUNTA('+q+'!$A$6:$A$600)',s:4}];
+   CONDS.forEach(function(c){cs.push({f:cntFormula(q,'D',[c.n]),s:4});});
+   rows.push(row(rn,cs));});
+  rn++;var tot=[cell('A'+rn,'ИТОГО',8),cell('B'+rn,'по производству',8)];
+  for(var j=2;j<3+CONDS.length;j++)tot.push({f:'SUM('+colL(j)+first+':'+colL(j)+(rn-1)+')',s:8});
+  rows.push(row(rn,tot));
+  var cols='<col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="46" customWidth="1"/><col min="3" max="3" width="10" customWidth="1"/>';
+  if(CONDS.length)cols+='<col min="4" max="'+(3+CONDS.length)+'" width="13" customWidth="1"/>';
+  sheets.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><cols>'+cols+'</cols><sheetData>'+rows.join('')+'</sheetData><hyperlinks>'+hl+'</hyperlinks></worksheet>');}
+
+ // Единицы
+ units.forEach(function(u){names.push(u.code);sheets.push(buildUnitSheet(u,lineOf(u.code)));});
+ // Запчасти
+ names.push('Запчасти для заказа');{var rows=[],rn=0,sp=collectSpares();
+  function R(cs){rn++;rows.push(row(rn,cs));}
+  R([cell('A1','Запчасти для заказа',2)]);
+  var rr=rn+1;R([cell('A'+rr,'№',1),cell('B'+rr,'Код оборудования',1),cell('C'+rr,'Оборудование',1),cell('D'+rr,'Узел',1),cell('E'+rr,'Компонент',1),cell('F'+rr,'Маркировка',1),cell('G'+rr,'Предписание',1)]);
+  if(!sp.length)R([cell('A'+(rn+1),'Позиций нет — отметьте Решение «Заменить» в дефектовках',3)]);
+  sp.forEach(function(s,i){R([cell('A'+(rn+1),i+1,4),cell('B'+(rn+1),s.code,3),cell('C'+(rn+1),s.unit,3),cell('D'+(rn+1),s.node,3),cell('E'+(rn+1),s.comp,3),cell('F'+(rn+1),s.mark,3),cell('G'+(rn+1),s.pred,3)]);});
+  sheets.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="3" width="40" customWidth="1"/><col min="4" max="4" width="34" customWidth="1"/><col min="5" max="5" width="34" customWidth="1"/><col min="6" max="6" width="38" customWidth="1"/><col min="7" max="7" width="40" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData></worksheet>');}
+ // Инструкция
+ names.push('Инструкция');{var rows=[],rn=0;
+  var txt=['Правила ведения документа:',
+   '1. Состояние — из списка (настраивается в приложении, кнопка «Настройки»). При любом состоянии, кроме «зелёного», активируется графа «Предписание».',
+   '2. Решения с галочкой «В „Запчасти“» (по умолчанию «Заменить») автоматически попадают в лист «Запчасти для заказа».',
+   '3. Приложение «Дефектация парка» (HTML на телефоне/ПК) — основной инструмент ведения: там же кнопка «+ компонент» и нумерация 1 → 1.1 → 1.1.1.',
+   '4. Данные хранятся в браузере; резервная копия — экспорт .json из приложения.',
+   '5. Данный файл — выгрузка на дату скачивания; после правок скачайте заново.'];
+  txt.forEach(function(t,i){rn++;rows.push(row(rn,[cell('A'+rn,t,i===0?6:3)]));});
+  sheets.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData></worksheet>');}
+ // сборка
+ var ct='<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>';
+ sheets.forEach(function(_,i){ct+='<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';});
+ ct+='<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+ var sh='',wr='';
+ sheets.forEach(function(_,i){sh+='<sheet name="'+ex(names[i])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';
+  wr+='<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';});
+ wr+='<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+ var wb=xml('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sh+'</sheets></workbook>');
+ var styles=xml(STYLES_XML);
+ var files=[{name:'[Content_Types].xml',data:xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+ct+'</Types>')},
+  {name:'_rels/.rels',data:xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
+  {name:'xl/workbook.xml',data:wb},{name:'xl/_rels/workbook.xml.rels',data:xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+wr+'</Relationships>')},
+  {name:'xl/styles.xml',data:styles}];
+ sheets.forEach(function(s,i){files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:xml(s)});});
+ dl(zip(files),'Дефектация_парк.xlsx');}
+var STYLES_XML='<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><u/><color rgb="FF0563C1"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF217346"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B0B0"/></left><right style="thin"><color rgb="FFB0B0B0"/></right><top style="thin"><color rgb="FFB0B0B0"/></top><bottom style="thin"><color rgb="FFB0B0B0"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1" indent="2"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Обычный" xfId="0" builtinId="0"/></cellStyles><dxfs count="7"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFFFE0C2"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFFFEB9C"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFC6EFCE"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFC7EFFA"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFC5CDF5"/></patternFill></fill></dxf><dxf><fill><patternFill><bgColor rgb="FFE4CCF5"/></patternFill></fill></dxf></dxfs></styleSheet>';
+
+function normalizeImport(st){
+ function convRow(r){return {n:String(r.name===undefined?'':r.name).trim(),m:String(r.mark===undefined?'':r.mark).trim(),c:String(r.state===undefined?'':r.state).trim(),d:String(r.defect===undefined?'':r.defect).trim(),f:String(r.dec===undefined?'':r.dec).trim(),p:String(r.predp===undefined?'':r.predp).trim(),multi:!!r.multi,kids:(r.kids||[]).map(convRow)};}
+ var dict=null;if(st.units&&!Array.isArray(st.units))dict=st.units;
+ st.lines.forEach(function(L){if(!Array.isArray(L.units))return;
+  L.units=L.units.map(function(x){
+   if(typeof x==='string'){var u=dict&&dict[x];return u?{code:u.code||x,type:u.type||'',name:u.name||'',year:u.year||'',rows:(u.nodes||[]).map(convRow)}:null;}
+   if(x&&Array.isArray(x.rows))return x;
+   return {code:x.code||'',type:x.type||'',name:x.name||'',year:x.year||'',rows:(x.nodes||[]).map(convRow)};}).filter(Boolean);});}
+function openSettings(){renderSetLists();renderSetTypes();var ts=document.getElementById('setTheme');if(ts)ts.value=document.body.getAttribute('data-theme')||'light';document.getElementById('settings').hidden=false;}
+function closeSettings(){document.getElementById('settings').hidden=true;render();}
+function renderSetLists(){
+ var ch='';CONDS.forEach(function(c,i){ch+='<div class="setrow"><input type="text" value="'+esc(c.n)+'" onchange="updCond('+i+',this.value)"><select onchange="updCondCol('+i+',this.value)"><option value="r"'+(c.col==='r'?' selected':'')+'>красное</option><option value="o"'+(c.col==='o'?' selected':'')+'>оранжевое</option><option value="zh"'+(c.col==='zh'?' selected':'')+'>жёлтое</option><option value="g"'+(c.col==='g'?' selected':'')+'>зелёное</option><option value="c"'+(c.col==='c'?' selected':'')+'>голубое</option><option value="b"'+(c.col==='b'?' selected':'')+'>синее</option><option value="f"'+(c.col==='f'?' selected':'')+'>фиолетовое</option></select><button class="mini del" onclick="delCond('+i+')">×</button></div>';});
+ document.getElementById('condList').innerHTML=ch;
+ var fh='';FIXES.forEach(function(f,i){fh+='<div class="setrow"><input type="text" value="'+esc(f.n)+'" onchange="updFix('+i+',this.value)"><label class="sp"><input type="checkbox" '+(f.sp?'checked':'')+' onchange="updFixSp('+i+',this.checked)"> В „Запчасти“</label><button class="mini del" onclick="delFix('+i+')">×</button></div>';});
+ document.getElementById('fixList').innerHTML=fh;}
+function addCond(){CONDS.push({n:'Новое состояние',col:'c'});saveLists();renderSetLists();render();}
+function addFix(){FIXES.push({n:'Новое решение',sp:false});saveLists();renderSetLists();render();}
+function updCond(i,v){v=String(v).trim();if(!v||v.indexOf(',')>=0||v.indexOf('"')>=0||v.length>60){alert('Название состояния: без запятых и кавычек, до 60 символов');renderSetLists();return;}CONDS[i].n=v;saveLists();render();}
+function updCondCol(i,col){CONDS[i].col=col;saveLists();render();}
+function updFix(i,v){v=String(v).trim();if(!v||v.indexOf(',')>=0||v.indexOf('"')>=0||v.length>60){alert('Название решения: без запятых и кавычек, до 60 символов');renderSetLists();return;}FIXES[i].n=v;saveLists();render();}
+function updFixSp(i,v){FIXES[i].sp=v;saveLists();render();}
+function delCond(i){if(CONDS.length<=1){alert('Должно остаться хотя бы одно состояние');return;}if(!confirm('Удалить состояние «'+CONDS[i].n+'» из списка? Уже проставленные значения в дефектовках сохранятся.'))return;CONDS.splice(i,1);saveLists();renderSetLists();render();}
+function delFix(i){if(FIXES.length<=1){alert('Должно остаться хотя бы одно решение');return;}if(!confirm('Удалить решение «'+FIXES[i].n+'» из списка? Уже проставленные значения сохранятся.'))return;FIXES.splice(i,1);saveLists();renderSetLists();render();}
+function renderSetTypes(){var h='';uTypes.forEach(function(t,i){var used=typeUsed(t.code);
+ h+='<div class="setrow"><b style="min-width:56px">'+esc(t.code)+'</b><span style="flex:1;font-size:12px">'+esc(t.full||'—')+'</span><span style="font-size:11px;color:var(--hint-text);white-space:nowrap">'+t.nodes.length+' узл.</span><button class="mini del" onclick="delType('+i+')"'+(used?' disabled title="Тип используется в реестре"':'')+'>×</button></div>';});
+ if(!uTypes.length)h='<div style="font-size:11px;color:var(--hint-text);padding:2px 0">Пользовательских типов пока нет — ниже можно добавить свой.</div>';
+ document.getElementById('typeList').innerHTML=h;}
+function addType(){var code=document.getElementById('tCode').value.trim().toUpperCase();
+ var full=document.getElementById('tFull').value.trim();
+ var nodes=document.getElementById('tNodes').value.split('\n').map(function(s){return s.trim();}).filter(Boolean);
+ if(!/^[А-ЯЁA-Z0-9]{2,8}$/.test(code)){alert('Код типа: 2–8 знаков, только буквы и цифры (приводится в верхний регистр)');return;}
+ if(typeExists(code)){alert('Код «'+code+'» уже занят');return;}
+ if(!nodes.length){alert('Укажите хотя бы один узел — по одному в строке');return;}
+ uTypes.push({code:code,full:full||code,nodes:nodes});saveTypes();
+ document.getElementById('tCode').value='';document.getElementById('tFull').value='';document.getElementById('tNodes').value='';
+ renderSetTypes();render();alert('Тип «'+code+'» добавлен — теперь доступен в списке «+ Оборудование». Коды единиц будут вида Л05-'+code+'-01.');}
+function delType(i){var t=uTypes[i];if(!t)return;
+ if(typeUsed(t.code)){alert('Тип «'+t.code+'» используется в реестре — сначала удалите или смените тип у соответствующих единиц.');return;}
+ if(!confirm('Удалить тип «'+t.code+'»?'))return;uTypes.splice(i,1);saveTypes();renderSetTypes();render();}
+var THEME_KEY='defectParkTheme';
+function applyTheme(t){if(t!=='dark'&&t!=='github')t='light';document.body.setAttribute('data-theme',t);try{localStorage.setItem(THEME_KEY,t);}catch(e){}var sel=document.getElementById('setTheme');if(sel)sel.value=t;}
+try{applyTheme(localStorage.getItem(THEME_KEY)||'light');}catch(e){applyTheme('light');}
+loadTypes();load();renumberAll();render();
+</script></body></html>

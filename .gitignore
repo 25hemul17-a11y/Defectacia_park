@@ -2,3 +2,7 @@
 build/
 local.properties
 .idea/
+/.gradle/
+/build/
+/app/build/
+/local.properties
