@@ -37,7 +37,7 @@
 
 ## Примечания
 - APK отладочный (debug): ставится на любое устройство без подписи.
-- Свежая сборка: `app/release/defektacion_park_debug.apk` (Android 5.0+, API 21).
+- Свежая сборка: `app/release/DefektaciaPark-debug-latest.apk` (Android 5.0+, API 21).
 - Данные хранятся локально внутри приложения (localStorage).
 - Экспорт .xlsx сохраняется в папку «Загрузки» телефона.
 - «Импорт .xlsx» открывает системный выбор файла.
