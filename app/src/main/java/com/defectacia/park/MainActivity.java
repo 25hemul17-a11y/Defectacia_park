@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -25,14 +26,23 @@ import org.xmlpull.v1.XmlPullParserFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final int XLSX_PICKER_REQUEST = 1001;
+    private static final int STORAGE_PERMISSION_REQUEST = 1002;
+    private static final String XLSX_MIME_TYPE =
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final String XLSX_FOLDER_NAME = "Дефектация";
     private WebView webView;
+    private byte[] pendingArchiveData;
+    private boolean pendingLatestImport;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -112,17 +122,44 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openXlsxPicker() {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-                try {
-                    startActivityForResult(intent, XLSX_PICKER_REQUEST);
-                } catch (Exception e) {
-                    Toast.makeText(MainActivity.this,
-                            "Не удалось открыть выбор файла", Toast.LENGTH_LONG).show();
+            runOnUiThread(MainActivity.this::launchXlsxPicker);
+        }
+
+        @JavascriptInterface
+        public void importLatestXlsx() {
+            if (needsLegacyStoragePermission()) {
+                runOnUiThread(() -> requestArchiveStoragePermission(null, true));
+                return;
+            }
+            loadLatestXlsx();
+        }
+    }
+
+    private void loadLatestXlsx() {
+        new Thread(() -> {
+            try {
+                Uri latest = findLatestXlsx();
+                if (latest == null) {
+                    runOnUiThread(MainActivity.this::launchXlsxPicker);
+                } else {
+                    importXlsx(latest);
                 }
-            });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Не удалось найти последний XLSX: " + e.getMessage(),
+                        Toast.LENGTH_LONG).show());
+            }
+        }, "latest-xlsx").start();
+    }
+
+    private void launchXlsxPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(XLSX_MIME_TYPE);
+        try {
+            startActivityForResult(intent, XLSX_PICKER_REQUEST);
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось открыть выбор файла", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -138,10 +175,7 @@ public class MainActivity extends Activity {
                     while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
                     data = output.toByteArray();
                 }
-                JSONObject state = parseXlsxState(data);
-                String json = state.toString();
-                runOnUiThread(() -> webView.evaluateJavascript(
-                        "importXlsxJson(" + JSONObject.quote(json) + ");", null));
+                importXlsxBytes(data);
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this,
                         "Не удалось прочитать XLSX: " + e.getMessage(),
@@ -150,36 +184,211 @@ public class MainActivity extends Activity {
         }, "xlsx-import").start();
     }
 
-    private void saveBlob(byte[] data, String fileName, String mimeType) {
+    private void importXlsxBytes(byte[] data) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                android.content.ContentValues values = new android.content.ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-                values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                values.put(MediaStore.Downloads.IS_PENDING, 1);
-                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri != null) {
-                    try (OutputStream stream = getContentResolver().openOutputStream(uri)) {
-                        if (stream == null) throw new IllegalStateException("Cannot open output");
-                        stream.write(data);
-                    }
+            JSONObject state = parseXlsxState(data);
+            String saveError = null;
+            boolean permissionRequired = needsLegacyStoragePermission();
+            if (!permissionRequired) {
+                try {
+                    saveXlsxToArchive(data);
+                } catch (Exception e) {
+                    saveError = e.getMessage();
+                }
+            }
+            String json = state.toString();
+            String finalSaveError = saveError;
+            runOnUiThread(() -> {
+                webView.evaluateJavascript(
+                        "importXlsxJson(" + JSONObject.quote(json) + ");", null);
+                if (permissionRequired) {
+                    requestArchiveStoragePermission(data, false);
+                } else if (finalSaveError == null) {
+                    Toast.makeText(MainActivity.this,
+                            "Копия импорта сохранена в Загрузки/" + XLSX_FOLDER_NAME,
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(MainActivity.this,
+                            "Данные импортированы, но не удалось сохранить копию: "
+                                    + finalSaveError,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Не удалось прочитать XLSX: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show());
+        }
+    }
+
+    private boolean needsLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || Build.VERSION.SDK_INT > Build.VERSION_CODES.P) {
+            return false;
+        }
+        return checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestArchiveStoragePermission(byte[] data, boolean importLatest) {
+        pendingArchiveData = data;
+        pendingLatestImport = importLatest;
+        requestPermissions(new String[]{
+                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        }, STORAGE_PERMISSION_REQUEST);
+    }
+
+    private Uri findLatestXlsx() throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            String relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + XLSX_FOLDER_NAME + "/";
+            try (Cursor cursor = getContentResolver().query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    new String[]{MediaStore.Downloads._ID},
+                    MediaStore.Downloads.RELATIVE_PATH + "=?",
+                    new String[]{relativePath},
+                    MediaStore.Downloads.DATE_MODIFIED + " DESC, "
+                            + MediaStore.Downloads._ID + " DESC")) {
+                if (cursor == null) {
+                    throw new IllegalStateException("Не удалось проверить папку с XLSX");
+                }
+                if (!cursor.moveToFirst()) return null;
+                return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        Long.toString(cursor.getLong(0)));
+            }
+        }
+
+        java.io.File folder = new java.io.File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                XLSX_FOLDER_NAME);
+        java.io.File[] files = folder.listFiles((dir, name) ->
+                name.toLowerCase(Locale.ROOT).endsWith(".xlsx"));
+        if (files == null || files.length == 0) return null;
+        java.util.Arrays.sort(files, (left, right) ->
+                Long.compare(right.lastModified(), left.lastModified()));
+        return Uri.fromFile(files[0]);
+    }
+
+    private void saveXlsxToArchive(byte[] data) throws Exception {
+        String date = new SimpleDateFormat("dd.MM.yy", Locale.ROOT).format(new Date());
+        String fileName = "Дефектация парка " + date + ".xlsx";
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            String relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + XLSX_FOLDER_NAME + "/";
+            Uri uri = findArchivedXlsx(fileName, relativePath);
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+            values.put(MediaStore.Downloads.MIME_TYPE, XLSX_MIME_TYPE);
+            values.put(MediaStore.Downloads.RELATIVE_PATH, relativePath);
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            boolean isNewFile = uri == null;
+            if (isNewFile) {
+                uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            } else if (getContentResolver().update(uri, values, null, null) == 0) {
+                throw new IllegalStateException("Не удалось обновить файл XLSX");
+            }
+            if (uri == null) throw new IllegalStateException("Не удалось создать файл XLSX");
+            try {
+                try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (stream == null) throw new IllegalStateException("Не удалось открыть файл XLSX");
+                    stream.write(data);
+                }
+                values.clear();
+                values.put(MediaStore.Downloads.IS_PENDING, 0);
+                if (getContentResolver().update(uri, values, null, null) == 0) {
+                    throw new IllegalStateException("Не удалось завершить сохранение файла XLSX");
+                }
+            } catch (Exception e) {
+                if (isNewFile) {
+                    getContentResolver().delete(uri, null, null);
+                } else {
                     values.clear();
                     values.put(MediaStore.Downloads.IS_PENDING, 0);
                     getContentResolver().update(uri, values, null, null);
-                    Toast.makeText(this, "Файл сохранён в Загрузки", Toast.LENGTH_LONG).show();
-                    return;
                 }
+                throw e;
             }
+        } else {
             java.io.File downloads = Environment.getExternalStoragePublicDirectory(
                     Environment.DIRECTORY_DOWNLOADS);
-            if (!downloads.exists()) downloads.mkdirs();
-            java.io.File output = new java.io.File(downloads, fileName);
+            java.io.File folder = new java.io.File(downloads, XLSX_FOLDER_NAME);
+            if (!folder.mkdirs() && !folder.isDirectory()) {
+                throw new IllegalStateException("Не удалось создать папку Дефектация");
+            }
+            java.io.File output = new java.io.File(folder, fileName);
             try (java.io.FileOutputStream stream = new java.io.FileOutputStream(output)) {
                 stream.write(data);
             }
-            Toast.makeText(this, "Файл сохранён в Загрузки", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private Uri findArchivedXlsx(String fileName, String relativePath) throws Exception {
+        try (Cursor cursor = getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND "
+                        + MediaStore.Downloads.RELATIVE_PATH + "=?",
+                new String[]{fileName, relativePath},
+                null)) {
+            if (cursor == null) {
+                throw new IllegalStateException("Не удалось проверить архив XLSX");
+            }
+            if (!cursor.moveToFirst()) return null;
+            return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    Long.toString(cursor.getLong(0)));
+        }
+    }
+
+    private void saveBlob(byte[] data, String fileName, String mimeType) {
+        if (needsLegacyStoragePermission()) {
+            requestArchiveStoragePermission(data, false);
+            return;
+        }
+        try {
+            saveXlsxToArchive(data);
+            Toast.makeText(this, "Файл сохранён в Загрузки/" + XLSX_FOLDER_NAME,
+                    Toast.LENGTH_LONG).show();
         } catch (Exception e) {
-            Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Не удалось сохранить XLSX: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != STORAGE_PERMISSION_REQUEST) return;
+
+        if (grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && grantResults.length > 1
+                && grantResults[1] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (pendingLatestImport) {
+                pendingLatestImport = false;
+                loadLatestXlsx();
+            } else if (pendingArchiveData != null) {
+                byte[] data = pendingArchiveData;
+                pendingArchiveData = null;
+                new Thread(() -> {
+                    try {
+                        saveXlsxToArchive(data);
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                                "Файл сохранён в Загрузки/" + XLSX_FOLDER_NAME,
+                                Toast.LENGTH_LONG).show());
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                                "Не удалось сохранить XLSX: " + e.getMessage(),
+                                Toast.LENGTH_LONG).show());
+                    }
+                }, "xlsx-save").start();
+            }
+        } else {
+            pendingArchiveData = null;
+            pendingLatestImport = false;
+            Toast.makeText(this, "Не выдан доступ к папке «Загрузки»",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
