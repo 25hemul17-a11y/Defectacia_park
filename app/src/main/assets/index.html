@@ -191,20 +191,29 @@ function unitStats(u){var s={total:0,bad:0,warn:0,fix:0};
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x22/g,'&quot;');}
 
 function render(){
+ var main=document.getElementById('main'),tabsEl=document.getElementById('tabs');
+ var pageX=window.pageXOffset,pageY=window.pageYOffset;
+ var mainX=main.scrollLeft,mainY=main.scrollTop;
+ var tableScroll=Array.prototype.map.call(main.querySelectorAll('.tscroll'),function(el){return {left:el.scrollLeft,top:el.scrollTop};});
+ var tabsX=tabsEl.scrollLeft,tabsY=tabsEl.scrollTop;
  var tabs=[['registry','Реестр'],['svod','Свод'],['spares','Запчасти для заказа'],['help','Инструкция']];
  allUnits().forEach(function(u){tabs.push(['unit:'+u.code,u.code]);});
  var spares=collectSpares().length;
  var h='';
  tabs.forEach(function(t){h+='<div class="tab'+(cur===t[0]?' active':'')+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+(t[0]==='spares'&&spares?'<span class="badge">'+spares+'</span>':'')+'</div>';});
- document.getElementById('tabs').innerHTML=h;
- var m=document.getElementById('main'),nb=document.getElementById('nb'),ns=document.getElementById('nbsub');
+ tabsEl.innerHTML=h;
+ var m=main,nb=document.getElementById('nb'),ns=document.getElementById('nbsub');
  if(cur==='registry'){nb.textContent='Реестр';ns.textContent='';m.innerHTML=renderRegistry();}
  else if(cur==='svod'){nb.textContent='Свод';ns.textContent='';m.innerHTML=renderSvod();}
  else if(cur==='spares'){nb.textContent='Запчасти для заказа';ns.textContent='';m.innerHTML=renderSpares();}
  else if(cur==='help'){nb.textContent='Инструкция';ns.textContent='';m.innerHTML=renderHelp();}
  else{var u=curUnit();if(u){nb.textContent=u.code+'!A1';var L=lineOf(u.code);
   ns.textContent=u.name+(u.year?' ('+u.year+' г.в.)':'')+' — '+L.name;
-  m.innerHTML=renderUnit(u,L);}else{cur='registry';render();}}
+  m.innerHTML=renderUnit(u,L);}else{cur='registry';render();return;}}
+ main.scrollLeft=mainX;main.scrollTop=mainY;
+ Array.prototype.forEach.call(main.querySelectorAll('.tscroll'),function(el,i){if(tableScroll[i]){el.scrollLeft=tableScroll[i].left;el.scrollTop=tableScroll[i].top;}});
+ tabsEl.scrollLeft=tabsX;tabsEl.scrollTop=tabsY;
+ if(window.pageXOffset!==pageX||window.pageYOffset!==pageY)window.scrollTo(pageX,pageY);
 }
 function showTab(t){cur=t;render();}
 function goUnit(code){cur='unit:'+code;render();}
