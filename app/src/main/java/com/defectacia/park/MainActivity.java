@@ -9,6 +9,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Build;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.DownloadListener;
@@ -27,8 +29,10 @@ import org.xmlpull.v1.XmlPullParserFactory;
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -41,6 +45,7 @@ public class MainActivity extends Activity {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String XLSX_FOLDER_NAME = "Дефектация";
     private WebView webView;
+    private final List<WebView> printWebViews = new ArrayList<>();
     private byte[] pendingArchiveData;
     private boolean pendingLatestImport;
 
@@ -133,6 +138,36 @@ public class MainActivity extends Activity {
             }
             loadLatestXlsx();
         }
+
+        @JavascriptInterface
+        public void printPdf(String title, String html) {
+            runOnUiThread(() -> startPdfPrint(title, html));
+        }
+    }
+
+    private void startPdfPrint(String title, String html) {
+        PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+        if (printManager == null) {
+            Toast.makeText(this, "Служба печати недоступна", Toast.LENGTH_LONG).show();
+            return;
+        }
+        WebView printWebView = new WebView(this);
+        printWebViews.add(printWebView);
+        printWebView.setWebViewClient(new WebViewClient() {
+            private boolean printStarted;
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (printStarted) return;
+                printStarted = true;
+                PrintAttributes attributes = new PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build();
+                printManager.print(title, view.createPrintDocumentAdapter(title), attributes);
+            }
+        });
+        printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
     }
 
     private void loadLatestXlsx() {
@@ -451,6 +486,7 @@ public class MainActivity extends Activity {
                     unit.put("name", name);
                     unit.put("type", type);
                     unit.put("year", year);
+                    unit.put("mark", c.getOrDefault("F", "").trim());
                     unit.put("rows", new JSONArray());
                     unitByCode.put(code, unit);
 
@@ -475,6 +511,11 @@ public class MainActivity extends Activity {
             Map<Integer, LinkedHashMap<String, String>> worksheet =
                     parseWorksheet(entries.get("xl/worksheets/sheet" + sheet.getKey() + ".xml"),
                             sharedStrings);
+            LinkedHashMap<String, String> inspection = worksheet.get(2);
+            if (inspection != null) {
+                unit.put("inspectionDate", inspection.getOrDefault("D", ""));
+                unit.put("inspectedBy", inspection.getOrDefault("F", ""));
+            }
             JSONArray rows = new JSONArray();
             LinkedHashMap<String, JSONObject> rowByNum = new LinkedHashMap<>();
             for (Map.Entry<Integer, LinkedHashMap<String, String>> entry : worksheet.entrySet()) {
@@ -492,6 +533,11 @@ public class MainActivity extends Activity {
                 row.put("d", c.getOrDefault("E", ""));
                 row.put("f", c.getOrDefault("F", ""));
                 row.put("p", c.getOrDefault("G", ""));
+                String kind = c.getOrDefault("H", "").trim();
+                if ("fg".equals(kind) || "assembly1".equals(kind)
+                        || "assembly2".equals(kind) || "part".equals(kind)) {
+                    row.put("kind", kind);
+                }
                 row.put("multi", false);
                 row.put("kids", new JSONArray());
                 rowByNum.put(num, row);
@@ -612,5 +658,14 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        for (WebView printView : printWebViews) {
+            printView.destroy();
+        }
+        printWebViews.clear();
+        super.onDestroy();
     }
 }

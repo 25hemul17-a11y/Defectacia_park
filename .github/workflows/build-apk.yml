@@ -1,0 +1,56 @@
+name: Build and publish debug APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - app/src/**
+      - app/build.gradle
+      - build.gradle
+      - settings.gradle
+      - gradle/**
+      - gradlew
+      - .github/workflows/build-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify and publish APK
+        run: |
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$apksigner" verify --verbose "$apk"
+          unzip -t "$apk" >/dev/null
+          mkdir -p app/release
+          cp "$apk" "app/release/Дефектация парк ГОСТ.apk"
+          git rm -f app/release/DefectaciaPark.apk
+          git rm -f .github/workflows/build-apk.yml
+          git add -- "app/release/Дефектация парк ГОСТ.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish GOST defectacia debug APK" \
+            -m "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
+          git push
