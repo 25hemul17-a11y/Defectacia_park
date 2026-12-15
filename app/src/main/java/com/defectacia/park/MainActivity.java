@@ -20,7 +20,17 @@ import android.webkit.WebViewClient;
 import android.webkit.MimeTypeMap;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserFactory;
+
+import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
@@ -79,6 +89,12 @@ public class MainActivity extends Activity {
                 filePathCallback = callback;
                 Intent intent = params.createIntent();
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel",
+                        ".xlsx"
+                });
                 try {
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                 } catch (Exception e) {
@@ -121,6 +137,21 @@ public class MainActivity extends Activity {
         public void error(String message) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this,
                     "Не удалось сохранить файл", Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public void parseXlsx(String base64) {
+            byte[] data = Base64.decode(base64, Base64.DEFAULT);
+            try {
+                JSONObject state = parseXlsxState(data);
+                String json = state.toString();
+                runOnUiThread(() -> webView.evaluateJavascript(
+                        "importXlsxJson(" + JSONObject.quote(json) + ");", null));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Не удалось прочитать XLSX: " + e.getMessage(),
+                        Toast.LENGTH_LONG).show());
+            }
         }
     }
 
@@ -177,6 +208,209 @@ public class MainActivity extends Activity {
                 filePathCallback.onReceiveValue(results);
                 filePathCallback = null;
             }
+        }
+    }
+
+    private JSONObject parseXlsxState(byte[] xlsx) throws Exception {
+        LinkedHashMap<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(xlsx))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = zip.read(buffer)) != -1) out.write(buffer, 0, read);
+                entries.put(entry.getName(), out.toByteArray());
+            }
+        }
+
+        byte[] workbook = entries.get("xl/workbook.xml");
+        if (workbook == null) throw new IllegalStateException("В книге отсутствует workbook.xml");
+        LinkedHashMap<Integer, String> sheetNames = parseWorkbookSheetNames(workbook);
+        JSONArray sharedStrings = parseSharedStrings(entries.get("xl/sharedStrings.xml"));
+
+        JSONObject state = new JSONObject();
+        JSONArray linesArray = new JSONArray();
+        LinkedHashMap<String, JSONObject> lineById = new LinkedHashMap<>();
+        LinkedHashMap<String, JSONObject> unitByCode = new LinkedHashMap<>();
+
+        for (Map.Entry<Integer, String> sheet : sheetNames.entrySet()) {
+            if ("Реестр".equals(sheet.getValue())) {
+                Map<Integer, LinkedHashMap<String, String>> registry =
+                        parseWorksheet(entries.get("xl/worksheets/sheet" + sheet.getKey() + ".xml"),
+                                sharedStrings);
+                for (Map.Entry<Integer, LinkedHashMap<String, String>> row : registry.entrySet()) {
+                    if (row.getKey() < 3) continue;
+                    LinkedHashMap<String, String> c = row.getValue();
+                    String code = c.get("A");
+                    if (code == null || code.trim().isEmpty()) continue;
+                    code = code.trim();
+                    String[] codeParts = code.split("-");
+                    String lineId = codeParts.length > 0 ? codeParts[0] : code;
+                    String type = codeParts.length > 1 ? codeParts[1] : "";
+                    String name = c.getOrDefault("B", "").trim();
+                    String lineName = c.getOrDefault("C", "").trim();
+                    String year = c.getOrDefault("E", "").trim();
+                    if (!year.isEmpty() && name.endsWith(" г.в.)")) {
+                        int start = name.lastIndexOf(" (");
+                        if (start >= 0) name = name.substring(0, start).trim();
+                    }
+                    JSONObject unit = new JSONObject();
+                    unit.put("code", code);
+                    unit.put("name", name);
+                    unit.put("type", type);
+                    unit.put("year", year);
+                    unit.put("rows", new JSONArray());
+                    unitByCode.put(code, unit);
+
+                    JSONObject line = lineById.get(lineId);
+                    if (line == null) {
+                        line = new JSONObject();
+                        line.put("id", lineId);
+                        line.put("name", lineName.isEmpty() ? lineId : lineName);
+                        line.put("units", new JSONArray());
+                        lineById.put(lineId, line);
+                        linesArray.put(line);
+                    }
+                    ((JSONArray) line.get("units")).put(unit);
+                }
+            }
+        }
+
+        for (Map.Entry<Integer, String> sheet : sheetNames.entrySet()) {
+            String code = sheet.getValue();
+            JSONObject unit = unitByCode.get(code);
+            if (unit == null) continue;
+            Map<Integer, LinkedHashMap<String, String>> worksheet =
+                    parseWorksheet(entries.get("xl/worksheets/sheet" + sheet.getKey() + ".xml"),
+                            sharedStrings);
+            JSONArray rows = new JSONArray();
+            LinkedHashMap<String, JSONObject> rowByNum = new LinkedHashMap<>();
+            for (Map.Entry<Integer, LinkedHashMap<String, String>> entry : worksheet.entrySet()) {
+                if (entry.getKey() < 6) continue;
+                LinkedHashMap<String, String> c = entry.getValue();
+                String num = c.get("A");
+                String node = c.get("B");
+                if (num == null || num.trim().isEmpty() || node == null) continue;
+                num = num.trim();
+                JSONObject row = new JSONObject();
+                row.put("num", num);
+                row.put("n", node);
+                row.put("m", c.getOrDefault("C", ""));
+                row.put("c", c.getOrDefault("D", ""));
+                row.put("d", c.getOrDefault("E", ""));
+                row.put("f", c.getOrDefault("F", ""));
+                row.put("p", c.getOrDefault("G", ""));
+                row.put("multi", false);
+                row.put("kids", new JSONArray());
+                rowByNum.put(num, row);
+
+                String normalizedNum = num.endsWith(".")
+                        ? num.substring(0, num.length() - 1) : num;
+                int dot = normalizedNum.lastIndexOf('.');
+                if (dot >= 0) {
+                    String parentNum = normalizedNum.substring(0, dot);
+                    JSONObject parent = rowByNum.get(parentNum);
+                    if (parent != null) {
+                        ((JSONArray) parent.get("kids")).put(row);
+                        parent.put("multi", true);
+                    } else {
+                        rows.put(row);
+                    }
+                } else {
+                    rows.put(row);
+                }
+                rowByNum.put(normalizedNum, row);
+            }
+            unit.put("rows", rows);
+        }
+
+        state.put("lines", linesArray);
+        return state;
+    }
+
+    private LinkedHashMap<Integer, String> parseWorkbookSheetNames(byte[] workbook) throws Exception {
+        LinkedHashMap<Integer, String> names = new LinkedHashMap<>();
+        XmlPullParser parser = XmlPullParserFactory.newInstance().newPullParser();
+        parser.setInput(new ByteArrayInputStream(workbook), "UTF-8");
+        int event;
+        int index = 1;
+        while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && "sheet".equals(parser.getName())) {
+                String name = parser.getAttributeValue(null, "name");
+                if (name != null) names.put(index++, name);
+            }
+        }
+        return names;
+    }
+
+    private JSONArray parseSharedStrings(byte[] sharedStrings) throws Exception {
+        JSONArray strings = new JSONArray();
+        if (sharedStrings == null) return strings;
+        XmlPullParser parser = XmlPullParserFactory.newInstance().newPullParser();
+        parser.setInput(new ByteArrayInputStream(sharedStrings), "UTF-8");
+        int event;
+        boolean inString = false;
+        StringBuilder text = new StringBuilder();
+        while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && "si".equals(parser.getName())) {
+                inString = true;
+                text.setLength(0);
+            } else if (event == XmlPullParser.TEXT && inString) {
+                text.append(parser.getText());
+            } else if (event == XmlPullParser.END_TAG && "si".equals(parser.getName())) {
+                strings.put(text.toString());
+                inString = false;
+            }
+        }
+        return strings;
+    }
+
+    private Map<Integer, LinkedHashMap<String, String>> parseWorksheet(
+            byte[] worksheet, JSONArray sharedStrings) throws Exception {
+        LinkedHashMap<Integer, LinkedHashMap<String, String>> rows = new LinkedHashMap<>();
+        if (worksheet == null) return rows;
+        XmlPullParser parser = XmlPullParserFactory.newInstance().newPullParser();
+        parser.setInput(new ByteArrayInputStream(worksheet), "UTF-8");
+        int event;
+        int rowNumber = 0;
+        LinkedHashMap<String, String> currentRow = null;
+        while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && "row".equals(parser.getName())) {
+                rowNumber = Integer.parseInt(valueOrZero(parser.getAttributeValue(null, "r")));
+                currentRow = new LinkedHashMap<>();
+            } else if (event == XmlPullParser.START_TAG && "c".equals(parser.getName()) && currentRow != null) {
+                String ref = parser.getAttributeValue(null, "r");
+                String col = ref == null ? "" : ref.replaceAll("[0-9]", "");
+                String type = parser.getAttributeValue(null, "t");
+                StringBuilder text = new StringBuilder();
+                int depth = parser.getDepth();
+                while (true) {
+                    event = parser.next();
+                    if (event == XmlPullParser.TEXT) text.append(parser.getText());
+                    if (event == XmlPullParser.END_TAG && parser.getDepth() == depth
+                            && "c".equals(parser.getName())) break;
+                }
+                String value = text.toString();
+                if ("s".equals(type)) {
+                    value = sharedStrings.getString(Integer.parseInt(value));
+                }
+                if (!col.isEmpty()) currentRow.put(col, value);
+            } else if (event == XmlPullParser.END_TAG && "row".equals(parser.getName()) && currentRow != null) {
+                rows.put(rowNumber, currentRow);
+                currentRow = null;
+            }
+        }
+        return rows;
+    }
+
+    private String valueOrZero(String value) {
+        if (value == null) return "0";
+        try {
+            Integer.parseInt(value);
+            return value;
+        } catch (Exception e) {
+            return "0";
         }
     }
 

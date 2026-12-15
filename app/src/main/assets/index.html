@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Дефектация парка</title>
 <style>
 *{box-sizing:border-box}
@@ -61,6 +61,23 @@ input.pact{background:var(--pact-bg)}
 :root{--bg:#e9e9e9;--text:#333;--panel:#217346;--panel-fg:#fff;--panel-btn-bg:#fff;--panel-btn-fg:#217346;--nb-bg:#fff;--nb-border:#c8c8c8;--nb-text:#444;--nb-accent:#217346;--sheet-bg:#fff;--cw-bg:#f3f3f3;--cw-border:#d4d4d4;--cw-text:#555;--th-bg:#217346;--th-fg:#fff;--th-border:#1b5e3a;--rn-bg:#f3f3f3;--rn-border:#d4d4d4;--rn-text:#777;--cell-border:#d4d4d4;--comp-bg:#f7f7f7;--pal-r:#ffc7ce;--pal-o:#ffe0c2;--pal-zh:#ffeb9c;--pal-g:#c6efce;--pal-c:#c7effa;--pal-b:#c5cdf5;--pal-f:#e4ccf5;--pdis-bg:#eee;--pdis-text:#999;--pact-bg:#eaf6dd;--mini-border:#b9b9b9;--mini-bg:#fff;--mini-text:#217346;--tab-border:#d0d0d0;--tabstrip-bg:#f3f3f3;--tabstrip-border:#c0c0c0;--tab-text:#555;--tab-active-bg:#fff;--tab-active-accent:#217346;--badge-bg:#a33;--card-bg:#fff;--card-border:#d4d4d4;--card-title:#217346;--th2-bg:#f3f3f3;--link:#0563c1;--hint-text:#777;--overlay:rgba(0,0,0,.4);--mcard-bg:#fff;--mcard-title:#217346;--minput-border:#bbb;--mcard-input-bg:#fff;--mbtn-bg:#217346;--mbtn-fg:#fff;--mbtn2-bg:#eee;--mbtn2-text:#333;--del-fg:#a00;--del-border:#d99}
 .mcard.settings{min-width:360px;max-height:86vh;overflow-y:auto}
 .mcard textarea{width:100%;padding:7px;border:1px solid var(--minput-border);border-radius:3px;font:inherit;background:var(--mcard-input-bg);color:var(--text);margin:4px 0}
+@media(max-width:760px){
+ #ribbon{position:sticky;padding:max(6px,env(safe-area-inset-top)) 6px 6px;gap:4px}
+ #ribbon .brand{width:100%;font-size:15px;margin:0 0 2px}
+ #ribbon button,#ribbon select{flex:1 1 30%;min-height:38px;padding:7px 5px;font-size:11px}
+ #namebox{position:relative;padding:5px 7px;flex-wrap:wrap}
+ #main{padding:6px 6px calc(64px + env(safe-area-inset-bottom));overflow-x:hidden}
+ .card{min-width:0;width:100%}
+ .card table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .mcard{max-width:94vw;padding:14px}
+ .mcard.settings{min-width:0;width:94vw}
+ .setrow{flex-wrap:wrap}
+ .setrow select{flex:1 1 120px;width:auto}
+ .tabs{padding-bottom:env(safe-area-inset-bottom)}
+ .tab{padding:10px 14px;min-height:44px}
+ .tscroll{max-height:calc(100vh - 170px)}
+ table.sheet{min-width:900px}
+}
 body[data-theme=dark]{--bg:#1f1f1f;--text:#e0e0e0;--panel:#1e4629;--panel-fg:#f2f2f2;--panel-btn-bg:#2e6b41;--panel-btn-fg:#fff;--nb-bg:#252526;--nb-border:#3c3c3c;--nb-text:#ccc;--nb-accent:#5bbd7f;--sheet-bg:#2d2d2d;--cw-bg:#3a3a3a;--cw-border:#4a4a4a;--cw-text:#aaa;--th-bg:#2e6b41;--th-fg:#fff;--th-border:#1e4629;--rn-bg:#333;--rn-border:#4a4a4a;--rn-text:#999;--cell-border:#4a4a4a;--comp-bg:#262626;--pal-r:rgba(224,90,100,.35);--pal-o:rgba(235,150,70,.32);--pal-zh:rgba(230,190,70,.35);--pal-g:rgba(90,200,120,.30);--pal-c:rgba(90,180,225,.30);--pal-b:rgba(105,125,230,.30);--pal-f:rgba(170,120,225,.30);--pdis-bg:#3a3a3a;--pdis-text:#777;--pact-bg:#2f4436;--mini-border:#5a5a5a;--mini-bg:#333;--mini-text:#5bbd7f;--tab-border:#3c3c3c;--tabstrip-bg:#252526;--tabstrip-border:#3c3c3c;--tab-text:#ccc;--tab-active-bg:#2d2d2d;--tab-active-accent:#5bbd7f;--badge-bg:#c0504d;--card-bg:#2d2d2d;--card-border:#4a4a4a;--card-title:#5bbd7f;--th2-bg:#3a3a3a;--link:#7fb7ff;--hint-text:#999;--overlay:rgba(0,0,0,.6);--mcard-bg:#2d2d2d;--mcard-title:#5bbd7f;--minput-border:#5a5a5a;--mcard-input-bg:#1f1f1f;--mbtn-bg:#2e6b41;--mbtn-fg:#fff;--mbtn2-bg:#3a3a3a;--mbtn2-text:#ccc;--del-fg:#ff7b72;--del-border:#7a3b38}
 body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#e6edf3;--panel-btn-bg:#21262d;--panel-btn-fg:#c9d1d9;--nb-bg:#161b22;--nb-border:#30363d;--nb-text:#8b949e;--nb-accent:#3fb950;--sheet-bg:#161b22;--cw-bg:#21262d;--cw-border:#30363d;--cw-text:#8b949e;--th-bg:#21262d;--th-fg:#e6edf3;--th-border:#30363d;--rn-bg:#161b22;--rn-border:#30363d;--rn-text:#8b949e;--cell-border:#30363d;--comp-bg:#1c2128;--pal-r:rgba(248,81,73,.25);--pal-o:rgba(252,152,52,.22);--pal-zh:rgba(210,153,34,.25);--pal-g:rgba(63,185,80,.25);--pal-c:rgba(56,160,220,.22);--pal-b:rgba(56,110,235,.22);--pal-f:rgba(163,113,247,.22);--pdis-bg:#21262d;--pdis-text:#6e7681;--pact-bg:rgba(63,185,80,.12);--mini-border:#30363d;--mini-bg:#21262d;--mini-text:#3fb950;--tab-border:#30363d;--tabstrip-bg:#0d1117;--tabstrip-border:#30363d;--tab-text:#8b949e;--tab-active-bg:#161b22;--tab-active-accent:#3fb950;--badge-bg:#f85149;--card-bg:#161b22;--card-border:#30363d;--card-title:#3fb950;--th2-bg:#21262d;--link:#58a6ff;--hint-text:#8b949e;--overlay:rgba(1,4,9,.7);--mcard-bg:#161b22;--mcard-title:#3fb950;--minput-border:#30363d;--mcard-input-bg:#0d1117;--mbtn-bg:#238636;--mbtn-fg:#fff;--mbtn2-bg:#21262d;--mbtn2-text:#c9d1d9;--del-fg:#f85149;--del-border:#67262c}
 .tscroll{overflow:auto;max-height:calc(100vh - 190px);-webkit-overflow-scrolling:touch}
@@ -71,9 +88,8 @@ body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#
 <div id="ribbon"><span class="brand">Дефектация парка</span>
 <button onclick="openAddUnit()">+ Оборудование</button>
 <button onclick="addLine()">+ Линия</button>
-<button onclick="buildXlsx()">Скачать .xlsx</button>
-<button onclick="exportJson()">Экспорт .json</button>
-<button onclick="document.getElementById('impf').click()">Импорт .json</button>
+<button onclick="buildXlsx()">Экспорт .xlsx</button>
+<button onclick="document.getElementById('impf').click()">Импорт .xlsx</button>
 <button onclick="openSettings()">⚙ Настройки</button>
 </div>
 <div id="namebox"><b id="nb"></b><span id="nbsub"></span></div>
@@ -100,7 +116,7 @@ body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#
 <div class="hint">Переименование не меняет уже проставленные значения в дефектовках. Цвет состояния задаёт поведение: любое состояние, кроме «зелёного», активирует «Предписание»; «красное» и «оранжевое» идут в счётчик «Неуд.», «жёлтое» — в счётчик «Наблюдение», «зелёное» — «Удовл.», остальные цвета нейтральные. Решение с галочкой «В „Запчасти“» попадает в список запчастей. Свои типы оборудования добавляются кодом из 2–8 знаков: узлы вводятся по одному в строке, коды единиц генерируются как «Линия-КОД-01».</div>
 <button class="mbtn" onclick="closeSettings()">Готово</button>
 </div></div>
-<input type="file" id="impf"  accept=".json" style="display:none" onchange="importJson(this)">
+<input type="file" id="impf" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none" onchange="importXlsx(this)">
 <script>
 var TYPES={'ВЫД':['Скиповый подъёмник','Бункер','Ориентатор','Печь','Механизм переноса разогретых преформ','Силовая установка'],
 'ТРБ':['Блок ополаскивания бутылок','Блок розлива','Блок укупорки'],
@@ -215,7 +231,7 @@ function renderSpares(){var sp=collectSpares();var h='<div class="card"><h2>За
  sp.forEach(function(s,i){h+='<tr><td style="text-align:center">'+(i+1)+'</td><td><a onclick="goUnit(\''+s.code+'\')">'+s.code+'</a></td><td>'+esc(s.unit)+'</td><td>'+esc(s.node)+'</td><td>'+esc(s.comp)+'</td><td>'+esc(s.mark||'—')+'</td><td>'+esc(s.pred||'—')+'</td></tr>';});
  h+='</table><div class="hint">Список формируется автоматически: решения, отмеченные в «Настройках» галочкой «В „Запчасти“».</div></div>';return h;}
 
-function renderHelp(){return '<div class="card"><h2>Инструкция</h2><table><tr><td>1</td><td><b>Состояние</b> — выпадающий список с подсветкой; список и цвета настраиваются в окне <b>«⚙ Настройки»</b> (можно добавлять свои состояния). При любом состоянии, кроме «зелёного», <b>активируется графа «Предписание»</b> — впишите в неё, что требуется сделать. При «Удовл.» графа заблокирована.</td></tr><tr><td>2</td><td><b>Решение</b> с галочкой «В „Запчасти“» (по умолчанию «Заменить») — строка автоматически попадает в лист <b>«Запчасти для заказа»</b> с указанием оборудования, узла, компонента и маркировки.</td></tr><tr><td>3</td><td><b>Многокомпонентность:</b> поставьте галочку в столбце «Многокомп.» — появится кнопка «+ компонент», укажите количество. Нумерация: 1 → 1.1 → 1.1.1. Снятие галочки прячет кнопку. Удаление строки — «×».</td></tr><tr><td>4</td><td><b>Расширение парка:</b> «+ Оборудование» добавляет единицу с автокодом (например, Л1В-ВЫД-02) и типовыми узлами; «+ Линия» — новую линию. Свои типы оборудования добавляются в «⚙ Настройках».</td></tr><tr><td>5</td><td><b>Данные хранятся в браузере устройства.</b> Регулярно делайте «Экспорт .json» (это и резервная копия, и перенос на другое устройство — кнопкой «Импорт .json»). Не очищайте данные сайта в настройках браузера.</td></tr><tr><td>6</td><td><b>«Скачать .xlsx»</b> — файл для ПК: Реестр (со ссылками на листы), Свод, дефектовки всех единиц, Запчасти для заказа, Инструкция. Списки и подсветка состояний сохраняются.</td></tr></table></div>';}
+function renderHelp(){return '<div class="card"><h2>Инструкция</h2><table><tr><td>1</td><td><b>Состояние</b> — выпадающий список с подсветкой; список и цвета настраиваются в окне <b>«⚙ Настройки»</b>. При любом состоянии, кроме «зелёного», активируется графа «Предписание».</td></tr><tr><td>2</td><td><b>Решение</b> с галочкой «В „Запчасти“» попадает в лист «Запчасти для заказа».</td></tr><tr><td>3</td><td><b>Многокомпонентность:</b> галочка открывает кнопку «+ компонент», нумерация идёт 1 → 1.1 → 1.1.1.</td></tr><tr><td>4</td><td><b>Расширение парка:</b> «+ Оборудование» добавляет единицу с автокодом, «+ Линия» — новую линию.</td></tr><tr><td>5</td><td><b>Данные хранятся в приложении.</b> Перед переносом используйте «Экспорт .xlsx», затем «Импорт .xlsx».</td></tr><tr><td>6</td><td><b>Экспорт .xlsx</b> сохраняет реестр, свод, дефектовки и запчасти в файл для ПК или другого устройства.</td></tr></table></div>';}
 
 function renderUnit(u,L){var h='<div class="tscroll"><table class="sheet"><thead><tr><th class="cw"></th><th class="cw">A</th><th class="cw">B</th><th class="cw">C</th><th class="cw">D</th><th class="cw">E</th><th class="cw">F</th><th class="cw">G</th><th class="cw">H</th><th class="cw">I</th></tr>'+
  '<tr><th class="rn"></th><th class="hd" style="width:52px">№</th><th class="hd" style="min-width:230px">Наименование узла</th><th class="hd" style="min-width:180px">Маркировка</th><th class="hd" style="min-width:110px">Состояние</th><th class="hd" style="min-width:190px">Описание дефекта</th><th class="hd" style="min-width:130px">Решение</th><th class="hd" style="min-width:180px">Предписание</th><th class="hd" style="min-width:60px">Многокомп.</th><th class="hd"></th></tr></thead><tbody>';
@@ -276,16 +292,29 @@ function addLine(){var id=prompt('Короткий код новой линии 
  var name=prompt('Название линии:');if(!name)return;
  state.lines.push({id:id,name:name,units:[]});save();alert('Линия '+id+' добавлена. Теперь добавьте на неё оборудование кнопкой «+ Оборудование».');render();}
 
-function exportJson(){var o=Object.assign({},state,{_lists:{conds:CONDS,fixes:FIXES},_types:uTypes});var blob=new Blob([JSON.stringify(o,null,1)],{type:'application/json'});
- dl(blob,'Дефектация_парк_копия.json');}
-function importJson(inp){var f=inp.files[0];if(!f)return;var rd=new FileReader();
- rd.onload=function(){try{var st=JSON.parse(String(rd.result).replace(/^\uFEFF/,'').trim());if(!st.lines)throw 0;
-  if(st._lists){if(Array.isArray(st._lists.conds)&&st._lists.conds.length)CONDS=st._lists.conds.map(function(c){return {n:String(c.n).trim(),col:colMig(c)};});
-   if(Array.isArray(st._lists.fixes)&&st._lists.fixes.length)FIXES=st._lists.fixes.map(function(f){return {n:String(f.n).trim(),sp:!!f.sp};});saveLists();delete st._lists;}
-  if(Array.isArray(st._types)){uTypes=st._types.filter(function(t){return t&&typeof t.code==='string'&&t.code.trim();}).map(function(t){return {code:String(t.code).trim().toUpperCase(),full:String(t.full||'').trim(),nodes:Array.isArray(t.nodes)?t.nodes.map(String):[]};});saveTypes();}
-  delete st._types;
-  normalizeImport(st);migrate(st);state=st;renumberAll();save();render();alert('Парк загружен: '+allUnits().length+' единиц.');}catch(e){alert('Файл не распознан: '+(e&&e.message?e.message:'структура без «lines»')+'.');}};
- rd.readAsText(f);inp.value='';}
+function importXlsx(inp){
+ var f=inp.files[0];if(!f)return;
+ if(window.AndroidBlob&&typeof AndroidBlob.parseXlsx==='function'){
+  var rd=new FileReader();
+  rd.onload=function(){
+   var bytes=new Uint8Array(rd.result),chunk=8192,out='';
+   for(var i=0;i<bytes.length;i+=chunk)out+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
+   AndroidBlob.parseXlsx(btoa(out));
+  };
+  rd.readAsArrayBuffer(f);
+ }else{
+  alert('Импорт .xlsx поддерживается в приложении Android');
+ }
+ inp.value='';
+}
+function importXlsxJson(json){
+ try{
+  var st=JSON.parse(json);
+  if(!st.lines)throw new Error('Структура XLSX не содержит реестр');
+  migrate(st);state=st;renumberAll();save();render();
+  alert('Парк загружен: '+allUnits().length+' единиц.');
+ }catch(e){alert('Не удалось импортировать XLSX: '+(e&&e.message?e.message:'формат не распознан'));}
+}
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
 
 /* ---------- XLSX ---------- */
@@ -391,7 +420,7 @@ function buildXlsx(){var sheets=[],names=[],relLinks=[],hlinks=[];
    '1. Состояние — из списка (настраивается в приложении, кнопка «Настройки»). При любом состоянии, кроме «зелёного», активируется графа «Предписание».',
    '2. Решения с галочкой «В „Запчасти“» (по умолчанию «Заменить») автоматически попадают в лист «Запчасти для заказа».',
    '3. Приложение «Дефектация парка» (HTML на телефоне/ПК) — основной инструмент ведения: там же кнопка «+ компонент» и нумерация 1 → 1.1 → 1.1.1.',
-   '4. Данные хранятся в браузере; резервная копия — экспорт .json из приложения.',
+   '4. Данные хранятся в приложении; резервная копия — экспорт .xlsx.',
    '5. Данный файл — выгрузка на дату скачивания; после правок скачайте заново.'];
   txt.forEach(function(t,i){rn++;rows.push(row(rn,[cell('A'+rn,t,i===0?6:3)]));});
   sheets.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData></worksheet>');}
