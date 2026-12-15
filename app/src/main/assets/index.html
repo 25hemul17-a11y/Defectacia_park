@@ -191,13 +191,6 @@ function unitStats(u){var s={total:0,bad:0,warn:0,fix:0};
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x22/g,'&quot;');}
 
 function render(){
- var focusEl=document.activeElement;
- var focusPath=focusEl&&focusEl.dataset?focusEl.dataset.path:null;
- var focusField=focusEl&&focusEl.dataset?focusEl.dataset.f:null;
- var focusAction=focusEl&&focusEl.dataset?focusEl.dataset.action:null;
- var scrollX=window.scrollX,scrollY=window.scrollY;
- var main=document.getElementById('main');
- var mainScrollLeft=main?main.scrollLeft:0,mainScrollTop=main?main.scrollTop:0;
  var tabs=[['registry','Реестр'],['svod','Свод'],['spares','Запчасти для заказа'],['help','Инструкция']];
  allUnits().forEach(function(u){tabs.push(['unit:'+u.code,u.code]);});
  var spares=collectSpares().length;
@@ -212,19 +205,6 @@ function render(){
  else{var u=curUnit();if(u){nb.textContent=u.code+'!A1';var L=lineOf(u.code);
   ns.textContent=u.name+(u.year?' ('+u.year+' г.в.)':'')+' — '+L.name;
   m.innerHTML=renderUnit(u,L);}else{cur='registry';render();}}
- if(focusPath||focusAction){
-  var candidates=m.querySelectorAll('[data-path]');
-  for(var fi=0;fi<candidates.length;fi++){
-   var el=candidates[fi];
-   if(el.getAttribute('data-path')!==focusPath)continue;
-   if(focusField&&el.getAttribute('data-f')!==focusField)continue;
-   if(focusAction&&el.getAttribute('data-action')!==focusAction)continue;
-   try{el.focus({preventScroll:true});}catch(e){el.focus();}
-   break;
-  }
- }
- if(main){main.scrollLeft=mainScrollLeft;main.scrollTop=mainScrollTop;}
- window.scrollTo(scrollX,scrollY);
 }
 function showTab(t){cur=t;render();}
 function goUnit(code){cur='unit:'+code;render();}
@@ -276,7 +256,7 @@ function renderUnit(u,L){var h='<div class="tscroll"><table class="sheet"><thead
   +'<td class="cell"><select data-path="'+pl+'" data-f="f" onchange="upd(this,true)">'+opt(FIXES,r.f)+'</select></td>'
   +'<td class="cell"><input data-path="'+pl+'" data-f="p" class="'+(pactive?'pact':'pdis')+'" value="'+esc(r.p)+'" placeholder="'+(pactive?'что предписано сделать':'активно кроме «Удовл.»')+'" '+(pactive?'':'disabled')+' oninput="upd(this)"></td>'
   +'<td class="cell" style="text-align:center"><input type="checkbox" class="chk" '+(r.multi?'checked':'')+' data-path="'+pl+'" onchange="updMulti(this)"></td>'
-   +'<td class="cell" style="text-align:center;white-space:nowrap"><button class="mini" data-path="'+pl+'" data-action="add-kids" onclick="openKidsModal(this)">+ компонент</button> '
+   +'<td class="cell" style="text-align:center;white-space:nowrap">'+(r.multi?'<button class="mini" data-path="'+pl+'" data-action="add-kids" onclick="openKidsModal(this)">+ компонент</button> ':'')
   +'<button class="mini del" data-path="'+pl+'" onclick="delRow(this)">×</button></td></tr>';
   if(r.kids&&r.kids.length)walk(r.kids,depth+1,p);});}
  walk(u.rows,0,[]);
