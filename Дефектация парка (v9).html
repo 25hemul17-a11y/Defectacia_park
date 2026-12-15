@@ -84,7 +84,7 @@ body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#
 <button onclick="openAddUnit()">+ Оборудование</button>
 <button onclick="addLine()">+ Линия</button>
 <button onclick="buildXlsx()">Экспорт .xlsx</button>
-<button onclick="document.getElementById('impf').click()">Импорт .xlsx</button>
+<button onclick="if(window.AndroidBlob&&AndroidBlob.openXlsxPicker)AndroidBlob.openXlsxPicker();else alert('Импорт .xlsx доступен в приложении Android')">Импорт .xlsx</button>
 <button onclick="openSettings()">⚙ Настройки</button>
 </div>
 <div id="namebox"><b id="nb"></b><span id="nbsub"></span></div>
@@ -111,7 +111,6 @@ body[data-theme=github]{--bg:#0d1117;--text:#c9d1d9;--panel:#161b22;--panel-fg:#
 <div class="hint">Переименование не меняет уже проставленные значения в дефектовках. Цвет состояния задаёт поведение: любое состояние, кроме «зелёного», активирует «Предписание»; «красное» и «оранжевое» идут в счётчик «Неуд.», «жёлтое» — в счётчик «Наблюдение», «зелёное» — «Удовл.», остальные цвета нейтральные. Решение с галочкой «В „Запчасти“» попадает в список запчастей. Свои типы оборудования добавляются кодом из 2–8 знаков: узлы вводятся по одному в строке, коды единиц генерируются как «Линия-КОД-01».</div>
 <button class="mbtn" onclick="closeSettings()">Готово</button>
 </div></div>
-<input type="file" id="impf" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none" onchange="importXlsx(this)">
 <script>
 var TYPES={'ВЫД':['Скиповый подъёмник','Бункер','Ориентатор','Печь','Механизм переноса разогретых преформ','Силовая установка'],
 'ТРБ':['Блок ополаскивания бутылок','Блок розлива','Блок укупорки'],
@@ -287,13 +286,6 @@ function addLine(){var id=prompt('Короткий код новой линии 
  var name=prompt('Название линии:');if(!name)return;
  state.lines.push({id:id,name:name,units:[]});save();alert('Линия '+id+' добавлена. Теперь добавьте на неё оборудование кнопкой «+ Оборудование».');render();}
 
-function importXlsx(inp){var f=inp.files[0];if(!f)return;
- if(window.AndroidBlob&&typeof AndroidBlob.parseXlsx==='function'){
-  var rd=new FileReader();rd.onload=function(){var bytes=new Uint8Array(rd.result),chunk=8192,out='';
-   for(var i=0;i<bytes.length;i+=chunk)out+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
-   AndroidBlob.parseXlsx(btoa(out));};rd.readAsArrayBuffer(f);
- }else alert('Импорт .xlsx доступен в приложении Android');
- inp.value='';}
 function importXlsxJson(json){try{var st=JSON.parse(json);if(!st.lines)throw 0;migrate(st);state=st;renumberAll();save();render();alert('Парк загружен: '+allUnits().length+' единиц.');}catch(e){alert('Не удалось прочитать XLSX');}}
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
 

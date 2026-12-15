@@ -12,8 +12,6 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,8 +31,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
-    private static final int FILE_CHOOSER_REQUEST = 1001;
-    private ValueCallback<Uri[]> filePathCallback;
+    private static final int XLSX_PICKER_REQUEST = 1001;
     private WebView webView;
 
     @Override
@@ -79,32 +76,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
-                                             FileChooserParams params) {
-                if (filePathCallback != null) {
-                    filePathCallback.onReceiveValue(null);
-                }
-                filePathCallback = callback;
-                Intent intent = params.createIntent();
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "application/vnd.ms-excel",
-                        ".xlsx"
-                });
-                try {
-                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
-                } catch (Exception e) {
-                    filePathCallback = null;
-                    return false;
-                }
-                return true;
-            }
-        });
-
         webView.loadUrl("file:///android_asset/index.html");
     }
 
@@ -140,9 +111,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void parseXlsx(String base64) {
-            byte[] data = Base64.decode(base64, Base64.DEFAULT);
+        public void openXlsxPicker() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                try {
+                    startActivityForResult(intent, XLSX_PICKER_REQUEST);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this,
+                            "Не удалось открыть выбор файла", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+
+    private void importXlsx(Uri uri) {
+        new Thread(() -> {
             try {
+                java.io.InputStream input = getContentResolver().openInputStream(uri);
+                if (input == null) throw new IllegalStateException("Не удалось открыть файл");
+                byte[] data;
+                try (input; java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                    data = output.toByteArray();
+                }
                 JSONObject state = parseXlsxState(data);
                 String json = state.toString();
                 runOnUiThread(() -> webView.evaluateJavascript(
@@ -152,7 +147,7 @@ public class MainActivity extends Activity {
                         "Не удалось прочитать XLSX: " + e.getMessage(),
                         Toast.LENGTH_LONG).show());
             }
-        }
+        }, "xlsx-import").start();
     }
 
     private void saveBlob(byte[] data, String fileName, String mimeType) {
@@ -191,22 +186,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == FILE_CHOOSER_REQUEST) {
-            Uri[] results = null;
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int count = data.getClipData().getItemCount();
-                    results = new Uri[count];
-                    for (int i = 0; i < count; i++) {
-                        results[i] = data.getClipData().getItemAt(i).getUri();
-                    }
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
-                }
-            }
-            if (filePathCallback != null) {
-                filePathCallback.onReceiveValue(results);
-                filePathCallback = null;
+        if (requestCode == XLSX_PICKER_REQUEST) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                importXlsx(data.getData());
             }
         }
     }
