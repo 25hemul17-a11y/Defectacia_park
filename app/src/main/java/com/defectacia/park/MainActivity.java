@@ -9,7 +9,12 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Build;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
 import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -29,6 +34,7 @@ import org.xmlpull.v1.XmlPullParserFactory;
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -48,6 +54,23 @@ public class MainActivity extends Activity {
     private final List<WebView> printWebViews = new ArrayList<>();
     private byte[] pendingArchiveData;
     private boolean pendingLatestImport;
+    private final ArrayDeque<PendingPdf> pendingPdfs = new ArrayDeque<>();
+    private boolean pdfPermissionRequested;
+    private boolean pdfSaveInProgress;
+
+    private static final class PendingPdf {
+        final String title;
+        final String html;
+        final String folder;
+        final String fileName;
+
+        PendingPdf(String title, String html, String folder, String fileName) {
+            this.title = title;
+            this.html = html;
+            this.folder = folder;
+            this.fileName = fileName;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -143,6 +166,226 @@ public class MainActivity extends Activity {
         public void printPdf(String title, String html) {
             runOnUiThread(() -> startPdfPrint(title, html));
         }
+
+        @JavascriptInterface
+        public void savePdf(String title, String html, String folder, String fileName) {
+            runOnUiThread(() -> {
+                pendingPdfs.add(new PendingPdf(title, html, folder, fileName));
+                if (needsLegacyStoragePermission() && !pdfPermissionRequested) {
+                    pdfPermissionRequested = true;
+                    requestArchiveStoragePermission(null, false);
+                }
+                saveNextPdf();
+            });
+        }
+    }
+
+    private void saveNextPdf() {
+        if (pdfSaveInProgress || pendingPdfs.isEmpty()) return;
+        if (needsLegacyStoragePermission()) {
+            if (!pdfPermissionRequested) {
+                pdfPermissionRequested = true;
+                requestArchiveStoragePermission(null, false);
+            }
+            return;
+        }
+        pdfSaveInProgress = true;
+        startPdfSave(pendingPdfs.remove());
+    }
+
+    private void completePdfSave() {
+        pdfSaveInProgress = false;
+        saveNextPdf();
+    }
+
+    private void startPdfSave(PendingPdf request) {
+        PdfDestination destination;
+        try {
+            destination = createPdfDestination(request.folder, request.fileName);
+        } catch (Exception e) {
+            showPdfError(e);
+            completePdfSave();
+            return;
+        }
+
+        WebView pdfWebView = new WebView(this);
+        printWebViews.add(pdfWebView);
+        pdfWebView.setWebViewClient(new WebViewClient() {
+            private boolean saveStarted;
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (saveStarted) return;
+                saveStarted = true;
+                PrintAttributes attributes = new PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build();
+                PrintDocumentAdapter adapter =
+                        view.createPrintDocumentAdapter(request.fileName);
+                adapter.onLayout(null, attributes, new CancellationSignal(),
+                        new PrintDocumentAdapter.LayoutResultCallback() {
+                            @Override
+                            public void onLayoutFinished(PrintDocumentInfo info,
+                                                         boolean changed) {
+                                writePdf(adapter, destination, pdfWebView, request);
+                            }
+
+                            @Override
+                            public void onLayoutFailed(CharSequence error) {
+                                failPdfSave(destination, pdfWebView,
+                                        new IllegalStateException(String.valueOf(error)));
+                            }
+
+                            @Override
+                            public void onLayoutCancelled() {
+                                failPdfSave(destination, pdfWebView,
+                                        new IllegalStateException("Создание PDF отменено"));
+                            }
+                        }, null);
+            }
+        });
+        pdfWebView.loadDataWithBaseURL(null, request.html, "text/html", "UTF-8", null);
+    }
+
+    private void writePdf(PrintDocumentAdapter adapter, PdfDestination destination,
+                          WebView pdfWebView, PendingPdf request) {
+        try {
+            ParcelFileDescriptor descriptor = destination.file != null
+                    ? ParcelFileDescriptor.open(destination.file,
+                    ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE
+                            | ParcelFileDescriptor.MODE_WRITE_ONLY)
+                    : getContentResolver().openFileDescriptor(destination.uri, "w");
+            if (descriptor == null) throw new IllegalStateException("Не удалось открыть PDF");
+            adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, descriptor,
+                    new CancellationSignal(), new PrintDocumentAdapter.WriteResultCallback() {
+                        @Override
+                        public void onWriteFinished(PageRange[] pages) {
+                            try {
+                                finishPdfDestination(destination);
+                                Toast.makeText(MainActivity.this,
+                                        "PDF сохранён в Загрузки/Дефектация/Документы/"
+                                                + request.folder,
+                                        Toast.LENGTH_LONG).show();
+                            } catch (Exception e) {
+                                showPdfError(e);
+                            } finally {
+                                destroyPdfWebView(pdfWebView);
+                                completePdfSave();
+                            }
+                        }
+
+                        @Override
+                        public void onWriteFailed(CharSequence error) {
+                            failPdfSave(destination, pdfWebView,
+                                    new IllegalStateException(String.valueOf(error)));
+                        }
+
+                        @Override
+                        public void onWriteCancelled() {
+                            failPdfSave(destination, pdfWebView,
+                                    new IllegalStateException("Создание PDF отменено"));
+                        }
+                    });
+        } catch (Exception e) {
+            failPdfSave(destination, pdfWebView, e);
+        }
+    }
+
+    private static final class PdfDestination {
+        final Uri uri;
+        final java.io.File file;
+        final boolean isNew;
+
+        PdfDestination(Uri uri, java.io.File file, boolean isNew) {
+            this.uri = uri;
+            this.file = file;
+            this.isNew = isNew;
+        }
+    }
+
+    private PdfDestination createPdfDestination(String folder, String fileName) throws Exception {
+        String safeFolder = folder.replaceAll("[^\\p{L}\\p{N} _-]", "");
+        String safeFileName = fileName.replaceAll("[^\\p{L}\\p{N}._ -]", "_");
+        if (safeFolder.isEmpty() || !safeFileName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            throw new IllegalArgumentException("Некорректное имя PDF");
+        }
+        String relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + XLSX_FOLDER_NAME
+                + "/Документы/" + safeFolder + "/";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Uri uri = findArchivedPdf(safeFileName, relativePath);
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, safeFileName);
+            values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+            values.put(MediaStore.Downloads.RELATIVE_PATH, relativePath);
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            boolean isNewFile = uri == null;
+            if (isNewFile) {
+                uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            } else if (getContentResolver().update(uri, values, null, null) == 0) {
+                throw new IllegalStateException("Не удалось обновить PDF");
+            }
+            if (uri == null) throw new IllegalStateException("Не удалось создать PDF");
+            return new PdfDestination(uri, null, isNewFile);
+        }
+
+        java.io.File documents = new java.io.File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                XLSX_FOLDER_NAME + "/Документы/" + safeFolder);
+        if (!documents.mkdirs() && !documents.isDirectory()) {
+            throw new IllegalStateException("Не удалось создать папку для PDF");
+        }
+        return new PdfDestination(null, new java.io.File(documents, safeFileName), false);
+    }
+
+    private Uri findArchivedPdf(String fileName, String relativePath) throws Exception {
+        try (Cursor cursor = getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND "
+                        + MediaStore.Downloads.RELATIVE_PATH + "=?",
+                new String[]{fileName, relativePath}, null)) {
+            if (cursor == null) throw new IllegalStateException("Не удалось проверить папку PDF");
+            if (!cursor.moveToFirst()) return null;
+            return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    Long.toString(cursor.getLong(0)));
+        }
+    }
+
+    private void finishPdfDestination(PdfDestination destination) throws Exception {
+        if (destination.uri == null) return;
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        if (getContentResolver().update(destination.uri, values, null, null) == 0) {
+            throw new IllegalStateException("Не удалось завершить сохранение PDF");
+        }
+    }
+
+    private void failPdfSave(PdfDestination destination, WebView pdfWebView, Exception error) {
+        if (destination.uri != null) {
+            if (destination.isNew) {
+                getContentResolver().delete(destination.uri, null, null);
+            } else {
+                android.content.ContentValues values = new android.content.ContentValues();
+                values.put(MediaStore.Downloads.IS_PENDING, 0);
+                getContentResolver().update(destination.uri, values, null, null);
+            }
+        }
+        runOnUiThread(() -> showPdfError(error));
+        destroyPdfWebView(pdfWebView);
+        completePdfSave();
+    }
+
+    private void showPdfError(Exception error) {
+        Toast.makeText(this, "Не удалось сохранить PDF: " + error.getMessage(),
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void destroyPdfWebView(WebView pdfWebView) {
+        runOnUiThread(() -> {
+            printWebViews.remove(pdfWebView);
+            pdfWebView.destroy();
+        });
     }
 
     private void startPdfPrint(String title, String html) {
@@ -419,9 +662,13 @@ public class MainActivity extends Activity {
                     }
                 }, "xlsx-save").start();
             }
+            pdfPermissionRequested = false;
+            saveNextPdf();
         } else {
             pendingArchiveData = null;
             pendingLatestImport = false;
+            pendingPdfs.clear();
+            pdfPermissionRequested = false;
             Toast.makeText(this, "Не выдан доступ к папке «Загрузки»",
                     Toast.LENGTH_LONG).show();
         }
