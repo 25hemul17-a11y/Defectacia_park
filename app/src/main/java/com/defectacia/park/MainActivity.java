@@ -5,13 +5,12 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Canvas;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Build;
-import android.os.CancellationSignal;
-import android.os.ParcelFileDescriptor;
-import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
@@ -24,6 +23,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.MimeTypeMap;
+import android.view.View;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -32,6 +32,7 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
 
 import java.io.ByteArrayInputStream;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -210,6 +211,14 @@ public class MainActivity extends Activity {
 
         WebView pdfWebView = new WebView(this);
         printWebViews.add(pdfWebView);
+        float density = getResources().getDisplayMetrics().density;
+        int contentWidth = Math.round(794 * density);
+        pdfWebView.measure(
+                View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1, View.MeasureSpec.EXACTLY));
+        pdfWebView.layout(0, 0, contentWidth, 1);
+        pdfWebView.getSettings().setUseWideViewPort(false);
+        pdfWebView.getSettings().setLoadWithOverviewMode(false);
         pdfWebView.setWebViewClient(new WebViewClient() {
             private boolean saveStarted;
 
@@ -217,79 +226,65 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if (saveStarted) return;
                 saveStarted = true;
-                PrintAttributes attributes = new PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
-                        .build();
-                PrintDocumentAdapter adapter =
-                        view.createPrintDocumentAdapter(request.fileName);
-                adapter.onLayout(null, attributes, new CancellationSignal(),
-                        new PrintDocumentAdapter.LayoutResultCallback() {
-                            @Override
-                            public void onLayoutFinished(PrintDocumentInfo info,
-                                                         boolean changed) {
-                                writePdf(adapter, destination, pdfWebView, request);
-                            }
-
-                            @Override
-                            public void onLayoutFailed(CharSequence error) {
-                                failPdfSave(destination, pdfWebView,
-                                        new IllegalStateException(String.valueOf(error)));
-                            }
-
-                            @Override
-                            public void onLayoutCancelled() {
-                                failPdfSave(destination, pdfWebView,
-                                        new IllegalStateException("Создание PDF отменено"));
-                            }
-                        }, null);
+                int contentHeight = view.getContentHeight();
+                if (contentHeight <= 0) {
+                    failPdfSave(destination, pdfWebView,
+                            new IllegalStateException("Пустой документ"));
+                    return;
+                }
+                int contentHeightPixels = Math.round(contentHeight * density);
+                view.measure(
+                        View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(
+                                contentHeightPixels, View.MeasureSpec.EXACTLY));
+                view.layout(0, 0, contentWidth, contentHeightPixels);
+                writePdf(destination, pdfWebView, request, contentWidth, contentHeightPixels);
             }
         });
         pdfWebView.loadDataWithBaseURL(null, request.html, "text/html", "UTF-8", null);
     }
 
-    private void writePdf(PrintDocumentAdapter adapter, PdfDestination destination,
-                          WebView pdfWebView, PendingPdf request) {
+    private void writePdf(PdfDestination destination, WebView pdfWebView, PendingPdf request,
+                          int contentWidth, int contentHeight) {
         try {
-            ParcelFileDescriptor descriptor = destination.file != null
-                    ? ParcelFileDescriptor.open(destination.file,
-                    ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE
-                            | ParcelFileDescriptor.MODE_WRITE_ONLY)
-                    : getContentResolver().openFileDescriptor(destination.uri, "w");
-            if (descriptor == null) throw new IllegalStateException("Не удалось открыть PDF");
-            adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, descriptor,
-                    new CancellationSignal(), new PrintDocumentAdapter.WriteResultCallback() {
-                        @Override
-                        public void onWriteFinished(PageRange[] pages) {
-                            try {
-                                finishPdfDestination(destination);
-                                Toast.makeText(MainActivity.this,
-                                        "PDF сохранён в Загрузки/Дефектация/Документы/"
-                                                + request.folder,
-                                        Toast.LENGTH_LONG).show();
-                            } catch (Exception e) {
-                                showPdfError(e);
-                            } finally {
-                                destroyPdfWebView(pdfWebView);
-                                completePdfSave();
-                            }
-                        }
-
-                        @Override
-                        public void onWriteFailed(CharSequence error) {
-                            failPdfSave(destination, pdfWebView,
-                                    new IllegalStateException(String.valueOf(error)));
-                        }
-
-                        @Override
-                        public void onWriteCancelled() {
-                            failPdfSave(destination, pdfWebView,
-                                    new IllegalStateException("Создание PDF отменено"));
-                        }
-                    });
+            int pageWidth = 595;
+            int pageHeight = 842;
+            int margin = 48;
+            float scale = (pageWidth - margin * 2f) / contentWidth;
+            int sourcePageHeight = Math.round((pageHeight - margin * 2f) / scale);
+            int pageCount = Math.max(1,
+                    (contentHeight + sourcePageHeight - 1) / sourcePageHeight);
+            try (PdfDocument document = new PdfDocument()) {
+                for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+                    PdfDocument.Page page = document.startPage(
+                            new PdfDocument.PageInfo.Builder(pageWidth, pageHeight,
+                                    pageIndex + 1).create());
+                    Canvas canvas = page.getCanvas();
+                    canvas.save();
+                    canvas.clipRect(margin, margin, pageWidth - margin, pageHeight - margin);
+                    canvas.translate(margin, margin - pageIndex * sourcePageHeight * scale);
+                    canvas.scale(scale, scale);
+                    pdfWebView.draw(canvas);
+                    canvas.restore();
+                    document.finishPage(page);
+                }
+                try (OutputStream output = destination.file != null
+                        ? new FileOutputStream(destination.file)
+                        : getContentResolver().openOutputStream(destination.uri, "wt")) {
+                    if (output == null) throw new IllegalStateException("Не удалось открыть PDF");
+                    document.writeTo(output);
+                }
+            }
+            finishPdfDestination(destination);
+            Toast.makeText(MainActivity.this,
+                    "PDF сохранён в Загрузки/Дефектация/Документы/" + request.folder,
+                    Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             failPdfSave(destination, pdfWebView, e);
+            return;
         }
+        destroyPdfWebView(pdfWebView);
+        completePdfSave();
     }
 
     private static final class PdfDestination {
